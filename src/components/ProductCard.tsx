@@ -44,11 +44,11 @@ function productCardStateKey(product: Product) {
   return `${product.id}:${JSON.stringify(product.option_groups)}`;
 }
 
-export function ProductCard({ product }: { product: Product }) {
-  return <ProductCardStateful key={productCardStateKey(product)} product={product} />;
+export function ProductCard({ product, purchaseOnly = false }: { product: Product; purchaseOnly?: boolean }) {
+  return <ProductCardStateful key={productCardStateKey(product)} product={product} purchaseOnly={purchaseOnly} />;
 }
 
-function ProductCardStateful({ product }: { product: Product }) {
+function ProductCardStateful({ product, purchaseOnly }: { product: Product; purchaseOnly: boolean }) {
   const { language } = useLanguage();
   const { items, count, addItem, setQuantity, removeItem } = useCart();
   const reviewSummary = useProductReviewSummary(product.id);
@@ -220,8 +220,8 @@ function ProductCardStateful({ product }: { product: Product }) {
   const requiresChoice = selectableVariants.length > 1;
 
   return <>
-    <article className="product-card product-card-compact">
-      <button className="product-image-button" onClick={(event) => openProductDetails(event.currentTarget)} aria-label={name}>
+    <article className={`product-card product-card-compact${purchaseOnly ? " product-card-purchase-only-v513" : ""}`}>
+      {!purchaseOnly && <button className="product-image-button" onClick={(event) => openProductDetails(event.currentTarget)} aria-label={name}>
         <SafeImage
           className="product-image"
           src={coverImage}
@@ -233,10 +233,10 @@ function ProductCardStateful({ product }: { product: Product }) {
         />
         {product.badge && <span className="badge">{product.badge}</span>}
         {gallery.length > 1 && <span className="photo-count">{gallery.length} photos</span>}
-      </button>
+      </button>}
       <div className="product-copy">
         <div className="product-title-row">
-          <h3 title={name}>
+          {!purchaseOnly && <h3 title={name}>
             <button
               type="button"
               className="product-title-button-v415"
@@ -252,7 +252,7 @@ function ProductCardStateful({ product }: { product: Product }) {
             >
               {name}
             </Link>
-          </h3>
+          </h3>}
           {!isSoldOut && <strong className="product-card-price">{selectableVariants.length > 1 && (language === "fr" ? "Dès " : "From ")}{money(minimumPrice, language)}</strong>}
         </div>
 
@@ -267,15 +267,15 @@ function ProductCardStateful({ product }: { product: Product }) {
           </Link>
         )}
 
-        {shortDescription && <p className="product-card-description" title={shortDescription}>{shortDescription}</p>}
+        {!purchaseOnly && shortDescription && <p className="product-card-description" title={shortDescription}>{shortDescription}</p>}
 
-        <Link
+        {!purchaseOnly && <Link
           className="product-permalink-v431"
           href={productPublicPath(product)}
         >
           <span>{language === "fr" ? "Voir la page produit" : "View product page"}</span>
           <span aria-hidden="true">→</span>
-        </Link>
+        </Link>}
 
         {merchandisingTags.length > 0 && (
           <div className="product-merchandising-v462" aria-label={language === "fr" ? "Idéal pour" : "Best for"}>
