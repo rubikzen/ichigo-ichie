@@ -19,3 +19,16 @@ test("Stripe shared payment entry point rejects stale expired attempts before st
   assert.ok(stripe.indexOf("if (isHistoricalExpiredOrder(order))") >= 0);
   assert.ok(stripe.indexOf("if (isHistoricalExpiredOrder(order))") < stripe.indexOf('rpc("reserve_shop_order_stock"'));
 });
+
+test("both embedded payment methods enforce the original deadline and do not restart the clock",()=>{
+  const embedded=readFileSync("src/components/EmbeddedStripePayment.tsx","utf8");
+  const stripe=readFileSync("src/lib/stripe.ts","utf8");
+  const sync=readFileSync("src/app/api/stripe/sync/route.ts","utf8");
+  const tracker=readFileSync("src/components/OrderTracker.tsx","utf8");
+  const checkout=readFileSync("src/app/checkout/page.tsx","utf8");
+  assert.equal(embedded.split("if (submitting || deadlinePassed()) return;").length-1,2);
+  assert.ok(stripe.includes("Date.parse(order.created_at) + EXPIRED_ORDER_RECOVERY_MAX_AGE_MS"));
+  assert.ok(sync.includes('session.status === "open" && session.id === order.stripe_checkout_session_id && isHistoricalExpiredOrder(order)'));
+  assert.ok(tracker.includes('href="/#boutique" onClick={clear}'));
+  assert.ok(checkout.slice(checkout.indexOf('responseCode === "ORDER_ATTEMPT_CLOSED"'),checkout.indexOf('responseCode === "ORDER_ATTEMPT_CLOSED"')+250).includes("clear();"));
+});
