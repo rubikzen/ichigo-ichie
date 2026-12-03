@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { readJsonBody } from "@/lib/public-api";
 import { getStripeServer } from "@/lib/stripe";
 import { sendOrderEmail } from "@/lib/order-email";
 import { ensureInvoiceForOrder, issueAndEmailCreditNote } from "@/lib/invoice";
@@ -19,7 +20,7 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     const { id } = await context.params;
     if (!UUID_RE.test(id)) return NextResponse.json({ error: "Commande invalide." }, { status: 400 });
     const { supabase } = await requireAdmin(request);
-    const body = await request.json() as Record<string, unknown>;
+    const body = await readJsonBody<Record<string, unknown>>(request, 16000);
     const status = clean(body.status, 30);
     const emailKind = clean(body.emailKind, 30);
     if (status && !ORDER_STATUSES.has(status)) return NextResponse.json({ error: "Statut invalide." }, { status: 400 });
@@ -89,8 +90,22 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
 
     if (body.markPaid === true) {
       if (order.payment_method !== "pickup") return NextResponse.json({ error: "Ce bouton est réservé au paiement au retrait." }, { status: 409 });
-      const { error: paidError } = await supabase.from("orders").update({ payment_status: "paid", paid_at: new Date().toISOString() }).eq("id", id);
+      if (["cancelled", "refunded"].includes(order.status)) return NextResponse.json({ error: "Cette commande est clôturée." }, { status: 409 });
+      if (order.payment_status === "paid") {
+        try { await ensureInvoiceForOrder(supabase, id); } catch (invoiceError) { console.error("Manual payment invoice issue error", invoiceError); }
+        return NextResponse.json({ ok: true });
+      }
+      const { data: paidOrder, error: paidError } = await supabase.from("orders")
+        .update({ payment_status: "paid", paid_at: new Date().toISOString() })
+        .eq("id", id)
+        .eq("payment_method", "pickup")
+        .in("payment_status", ["unpaid", "pending"])
+        .neq("status", "cancelled")
+        .neq("status", "refunded")
+        .select("id")
+        .maybeSingle();
       if (paidError) throw paidError;
+      if (!paidOrder) return NextResponse.json({ error: "La commande a changé. Actualisez la page." }, { status: 409 });
       try { await ensureInvoiceForOrder(supabase, id); } catch (invoiceError) { console.error("Manual payment invoice issue error", invoiceError); }
       return NextResponse.json({ ok: true });
     }
@@ -115,16 +130,18 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
       if (refund.status === "succeeded") {
         const { error: updateError } = await supabase.from("orders").update({
           status: "refunded", payment_status: "refunded", stripe_refund_id: refund.id, refunded_at: new Date().toISOString(),
-        }).eq("id", id);
+        }).eq("id", id).neq("payment_status", "refunded");
         if (updateError) throw updateError;
         try { await processRestockNotificationsForOrder(supabase, id); } catch (restockError) { console.error("Refund restock notification error", restockError); }
         try { await issueAndEmailCreditNote(supabase, id); } catch (invoiceError) { console.error("Credit note error", invoiceError); }
         try { await sendOrderEmail(supabase, id, "refund"); } catch (emailError) { console.error("Refund email error", emailError); }
       } else if (refund.status === "failed" || refund.status === "canceled") {
-        await supabase.from("orders").update({ payment_status: "refund_failed", stripe_refund_id: refund.id }).eq("id", id);
+        const { error: updateError } = await supabase.from("orders").update({ payment_status: "refund_failed", stripe_refund_id: refund.id }).eq("id", id).neq("payment_status", "refunded");
+        if (updateError) throw updateError;
         return NextResponse.json({ error: "Stripe n’a pas pu lancer le remboursement. Vérifiez le Dashboard Stripe." }, { status: 409 });
       } else {
-        await supabase.from("orders").update({ payment_status: "refund_pending", stripe_refund_id: refund.id }).eq("id", id);
+        const { error: updateError } = await supabase.from("orders").update({ payment_status: "refund_pending", stripe_refund_id: refund.id }).eq("id", id).neq("payment_status", "refunded");
+        if (updateError) throw updateError;
       }
       return NextResponse.json({ ok: true, refundStatus: refund.status });
     }
@@ -166,8 +183,14 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     if (status) patch.status = status;
     if (order.order_type === "shipping" && status === "completed" && !order.shipped_at) patch.shipped_at = new Date().toISOString();
 
-    const { error: updateError } = await supabase.from("orders").update(patch).eq("id", id);
+    const { data: updatedOrder, error: updateError } = await supabase.from("orders").update(patch)
+      .eq("id", id)
+      .eq("status", order.status)
+      .eq("payment_status", order.payment_status)
+      .select("id")
+      .maybeSingle();
     if (updateError) throw updateError;
+    if (!updatedOrder) return NextResponse.json({ error: "La commande a changé. Actualisez la page." }, { status: 409 });
 
     let shippingEmail:
       | "sent"
