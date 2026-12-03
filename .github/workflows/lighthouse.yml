@@ -1,0 +1,56 @@
+name: Lighthouse production baseline
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/lighthouse.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/lighthouse.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Audit public production routes (mobile lab)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          mkdir -p lighthouse-reports
+          google-chrome --version
+          for route in accueil boutique panier checkout; do
+            path="/$route"
+            if [ "$route" = accueil ]; then path="/"; fi
+            npx --yes lighthouse@13.6.0 "https://www.ichigoichiematcha.fr$path" \
+              --chrome-flags="--headless --no-sandbox" \
+              --no-enable-error-reporting \
+              --blocked-url-patterns="*/api/analytics/*" "*vercel-insights.com/*" "*google-analytics.com/*" \
+              --output=json --output-path="lighthouse-reports/$route.json" --quiet
+          done
+          node --input-type=module <<'JS'
+          import { readdirSync, readFileSync } from 'node:fs';
+          for (const file of readdirSync('lighthouse-reports').filter(f => f.endsWith('.json'))) {
+            const r = JSON.parse(readFileSync('lighthouse-reports/' + file, 'utf8'));
+            if (r.runtimeError) throw Error(file + ': ' + r.runtimeError.code);
+            const scores = Object.fromEntries(Object.entries(r.categories).map(([k,v]) => [k, v.score === null ? null : Math.round(v.score*100)]));
+            const metric = key => r.audits[key]?.numericValue ?? null;
+            console.log(JSON.stringify({metric:'lighthouse-mobile', page:file.replace('.json',''), scores, lcpMs:metric('largest-contentful-paint'), fcpMs:metric('first-contentful-paint'), cls:metric('cumulative-layout-shift'), tbtMs:metric('total-blocking-time')}));
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lighthouse-public-mobile-reports
+          path: lighthouse-reports/*.json
+          retention-days: 7
+          if-no-files-found: ignore

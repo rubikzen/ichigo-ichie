@@ -8,9 +8,28 @@ import { PAYMENT_PENDING_SOURCE_STATES } from "@/lib/stripe-order-transitions";
 
 export const runtime = "nodejs";
 
-async function syncRefund(supabase: NonNullable<ReturnType<typeof createServiceSupabase>>, refund: Stripe.Refund) {
+async function syncRefund(supabase: NonNullable<ReturnType<typeof createServiceSupabase>>, refund: Stripe.Refund, livemode: boolean) {
   const orderId = refund.metadata?.order_id;
   if (!orderId) return;
+  const { data: order, error } = await supabase.from("orders")
+    .select("id,order_number,total,environment,payment_status,stripe_payment_intent_id,stripe_refund_id")
+    .eq("id", orderId).maybeSingle();
+  if (error) throw error;
+  if (!order) return;
+
+  const intentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
+  if (refund.metadata?.order_number !== order.order_number ||
+      !order.stripe_payment_intent_id || intentId !== order.stripe_payment_intent_id ||
+      livemode !== (order.environment === "live") ||
+      !["live", "test"].includes(order.environment) ||
+      refund.currency !== "eur" || refund.amount !== Math.round(Number(order.total) * 100)) {
+    // This application only issues full refunds. Partial or mismatched
+    // provider refunds require manual accounting reconciliation.
+    console.error("Stripe refund requires reconciliation", { orderNumber: order.order_number });
+    return;
+  }
+  if (!["paid", "refund_pending", "refund_failed", "refunded"].includes(order.payment_status)) return;
+  if (order.stripe_refund_id && order.stripe_refund_id !== refund.id && refund.status !== "succeeded") return;
 
   if (refund.status === "succeeded") {
     // Preserve the original refund completion timestamp on replayed events.
@@ -85,7 +104,10 @@ export async function POST(request: Request) {
     } else if (event.type === "checkout.session.expired") {
       await markStripeOrderUnpaid(supabase, event.data.object as Stripe.Checkout.Session, "expired");
     } else if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed") {
-      await syncRefund(supabase, event.data.object as Stripe.Refund);
+      const notifiedRefund = event.data.object as Stripe.Refund;
+      // Events can be delivered out of sequence. Read the current refund state.
+      const currentRefund = await stripe.refunds.retrieve(notifiedRefund.id);
+      await syncRefund(supabase, currentRefund, event.livemode);
     }
   } catch (error) {
     console.error("Stripe webhook processing error", error);
