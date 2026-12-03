@@ -7,6 +7,8 @@ const noIndexHeader = [
   },
 ];
 
+const privateOrderHeaders = [...noIndexHeader, { key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "private, no-store" }];
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
@@ -24,7 +26,8 @@ const nextConfig: NextConfig = {
       { source: "/checkout/:path*", headers: noIndexHeader },
       { source: "/panier/:path*", headers: noIndexHeader },
       { source: "/compte/:path*", headers: noIndexHeader },
-      { source: "/commande/:path*", headers: noIndexHeader },
+      { source: "/commande/:path*", headers: privateOrderHeaders },
+      { source: "/restock/desinscription/:path*", headers: privateOrderHeaders },
     ];
   },
 };

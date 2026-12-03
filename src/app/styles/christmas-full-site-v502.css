@@ -169,3 +169,8 @@ html[data-seasonal-theme="christmas"] body:has(.cart-page-v216) .seasonal-santa-
 @media print {
   .seasonal-layer-v502 { display: none !important; }
 }
+
+/* Keep transaction tracking and customer account distraction-free. */
+html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-tree-v502,
+html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-santa-v502,
+html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-snow-v502 { display: none; }

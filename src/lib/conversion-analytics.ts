@@ -1,5 +1,7 @@
 "use client";
 
+import { safeAnalyticsPath } from "@/lib/analytics-path";
+
 export type ConversionEventName =
   | "product_view"
   | "add_to_cart"
@@ -83,7 +85,7 @@ export function trackConversion(
     event,
     session_id: sessionId(),
     occurred_at: new Date().toISOString(),
-    path: window.location.pathname,
+    path: safeAnalyticsPath(window.location.pathname),
     ...payload,
   };
 

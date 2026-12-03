@@ -20,7 +20,7 @@ test("ProductCard remount key follows product identity and option configuration"
   );
   assert.match(
     product,
-    /return <ProductCardStateful key=\{productCardStateKey\(product\)\} product=\{product\} \/>;/,
+    /return <ProductCardStateful key=\{productCardStateKey\(product\)\} product=\{product\} purchaseOnly=\{purchaseOnly\} \/>;/,
   );
 });
 

@@ -61,13 +61,17 @@ export async function POST(request: Request) {
       const fullName = [firstName, lastName].filter(Boolean).join(" ") || "Visiteur du site";
       const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26362d"><h2>Nouveau message — Ichigo Ichie</h2><p><strong>De :</strong> ${escapeHtml(fullName)}</p><p><strong>E-mail :</strong> ${escapeHtml(email || "—")}</p><p><strong>Téléphone :</strong> ${escapeHtml(phone || "—")}</p><p><strong>Message :</strong></p><p style="white-space:pre-wrap">${escapeHtml(message)}</p></div>`;
       try {
-        await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: email || undefined, subject: `Nouveau message contact — ${fullName}`, html }) });
+        const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: email || undefined, subject: `Nouveau message contact — ${fullName}`, html }), signal: AbortSignal.timeout(8000) });
+        if (!response.ok) console.error("Contact notification rejected", { messageId: inserted.id, status: response.status });
       } catch (notificationError) {
-        console.error("Contact notification email error", notificationError);
+        console.error("Contact notification email error", { messageId: inserted.id, error: notificationError instanceof Error ? notificationError.name : "unknown" });
       }
+    } else {
+      console.warn("Contact notification configuration missing", { messageId: inserted.id });
     }
 
-    return NextResponse.json({ ok: true, id: inserted.id });
+    // Message is durably stored in Admin even if optional email delivery fails.
+    return NextResponse.json({ ok: true, id: inserted.id }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Contact form error", error);
     const publicError = publicApiErrorInfo(error);

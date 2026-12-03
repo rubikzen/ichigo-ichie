@@ -39,7 +39,7 @@ test("product page gallery reuses product images with accessible manual navigati
 });
 
 test("V432 still delegates every cart variant stock and restock action to ProductCard", () => {
-  assert.match(content, /<ProductCard product=\{product\} \/>/);
+  assert.match(content, /<ProductCard product=\{product\} purchaseOnly \/>/);
   assert.doesNotMatch(content, /addItem\(/);
   assert.doesNotMatch(content, /setQuantity\(/);
   assert.doesNotMatch(content, /RestockNotify/);

@@ -243,7 +243,7 @@ export function ProductPageContent({
                 className="product-page-purchase-v431 product-page-purchase-v432 product-page-purchase-v480"
                 data-product-purchase-v432
               >
-                <ProductCard product={product} />
+                <ProductCard product={product} purchaseOnly />
               </div>
 
               <div className="product-page-service-v432 product-page-service-v480">

@@ -54,16 +54,18 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
   const [submitting, setSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [expressVisible, setExpressVisible] = useState(false);
-  const [deadlineReached, setDeadlineReached] = useState(false);
+  const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
   const deadline = paymentDeadline ? Date.parse(paymentDeadline) : NaN;
   useEffect(() => {
     if (!Number.isFinite(deadline)) return;
-    const timer = window.setTimeout(() => setDeadlineReached(true), Math.max(0, deadline - Date.now()));
-    return () => window.clearTimeout(timer);
+    const update = () => setSecondsRemaining(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    const timer = window.setInterval(update, 1000);
+    const first = window.setTimeout(update, 0);
+    return () => { window.clearInterval(timer); window.clearTimeout(first); };
   }, [deadline]);
 
   const deadlinePassed = () => Number.isFinite(deadline) && Date.now() >= deadline;
-  if (deadlineReached && !submitting) {
+  if (secondsRemaining === 0 && !submitting) {
     const tracking = returnUrl?.split("?")[0];
     return <div className="embedded-payment-error-v242" role="alert">
       <p>{language === "fr" ? "Le délai de 30 minutes est écoulé. Vérifiez votre commande avant de recommencer vos achats." : "The 30-minute window has ended. Check your order before shopping again."}</p>
@@ -134,6 +136,11 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
       </div>
       <span className="embedded-payment-order-v242">{orderNumber}</span>
     </div>
+
+    {secondsRemaining !== null && !submitting && <p className={`payment-deadline-v513${secondsRemaining <= 120 ? " is-urgent" : ""}`} role="timer" aria-live="off">
+      <span>{language === "fr" ? "Temps restant pour payer" : "Time left to pay"}</span>
+      <strong>{String(Math.floor(secondsRemaining / 60)).padStart(2, "0")}:{String(secondsRemaining % 60).padStart(2, "0")}</strong>
+    </p>}
 
     <div className={`embedded-express-v242 ${expressVisible ? "is-visible" : ""}`} aria-hidden={!expressVisible}>
       <p>{language === "fr" ? "Paiement express" : "Express payment"}</p>

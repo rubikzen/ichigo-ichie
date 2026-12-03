@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import { safeAnalyticsPath } from "@/lib/analytics-path";
 import { persistConversionEvent, type PersistedConversionEvent } from "@/lib/conversion-analytics-server";
 
 const EVENT_NAMES = new Set([
@@ -18,10 +19,7 @@ function cleanId(value: unknown, max = 96) {
 }
 
 function cleanPath(value: unknown) {
-  if (typeof value !== "string") return "/";
-  const path = value.split(/[?#]/, 1)[0]?.trim() || "/";
-  if (!path.startsWith("/")) return "/";
-  return path.slice(0, 180);
+  return safeAnalyticsPath(value);
 }
 
 function cleanNumber(value: unknown) {
@@ -48,6 +46,7 @@ export async function POST(request: Request) {
   let input: Record<string, unknown>;
   try {
     input = await request.json();
+    if (!input || typeof input !== "object" || Array.isArray(input)) return NextResponse.json({ ok: false }, { status: 400 });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
