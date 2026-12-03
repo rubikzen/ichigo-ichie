@@ -11,6 +11,7 @@ import {
   categoryCollectionPath,
 } from "@/lib/shop-collection-seo";
 import type { Category, Product } from "@/lib/types";
+import { matchesCatalogSearch } from "@/lib/catalog-discovery";
 
 type SortMode =
   | "recommended"
@@ -50,6 +51,8 @@ export function ShopCollectionContent({
   const { language } = useLanguage();
   const fr = language === "fr";
   const [sortMode, setSortMode] = useState<SortMode>("recommended");
+  const [search, setSearch] = useState("");
+  const [availableOnly, setAvailableOnly] = useState(false);
 
   const sortProducts = useCallback(
     (items: Product[]) =>
@@ -80,8 +83,8 @@ export function ShopCollectionContent({
   );
 
   const sortedProducts = useMemo(
-    () => sortProducts(products),
-    [products, sortProducts],
+    () => sortProducts(products.filter(product => (!availableOnly || productAvailableStock(product) > 0) && matchesCatalogSearch(product, search))),
+    [products, sortProducts, search, availableOnly],
   );
 
   const currentTitle = currentCategory
@@ -190,10 +193,10 @@ export function ShopCollectionContent({
               <p className="eyebrow">
                 {fr ? "CATALOGUE ACTUEL" : "CURRENT CATALOGUE"}
               </p>
-              <h2 id="shop-collection-products-title-v473">
+              <h2 id="shop-collection-products-title-v473" aria-live="polite">
                 {fr
-                  ? `${products.length} ${products.length > 1 ? "références" : "référence"}`
-                  : `${products.length} ${products.length === 1 ? "product" : "products"}`}
+                  ? `${sortedProducts.length} ${sortedProducts.length > 1 ? "références" : "référence"}`
+                  : `${sortedProducts.length} ${sortedProducts.length === 1 ? "product" : "products"}`}
               </h2>
             </div>
             <label className="shop-collection-sort-v478">
@@ -224,6 +227,19 @@ export function ShopCollectionContent({
             </label>
           </div>
 
+          <div className="catalog-discovery-v514">
+            <label className="catalog-search-v514">
+              <span>{fr ? "Rechercher un produit" : "Find a product"}</span>
+              <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+                placeholder={fr ? "Nom, origine, cultivar…" : "Name, origin, cultivar…"} />
+            </label>
+            <label className="catalog-stock-filter-v514">
+              <input type="checkbox" checked={availableOnly} onChange={event => setAvailableOnly(event.target.checked)} />
+              {fr ? "En stock uniquement" : "In stock only"}
+            </label>
+            {(search || availableOnly) && <button type="button" className="button ghost small" onClick={() => { setSearch(""); setAvailableOnly(false); }}>{fr ? "Réinitialiser" : "Reset filters"}</button>}
+          </div>
+
           {sortedProducts.length ? (
             <ReviewSummaryProvider
               productIds={sortedProducts.map((product) => product.id)}
@@ -236,9 +252,9 @@ export function ShopCollectionContent({
             </ReviewSummaryProvider>
           ) : (
             <div className="shop-collection-empty-v473">
-              {fr
-                ? "Aucun produit n’est actuellement disponible dans cette collection."
-                : "No products are currently available in this collection."}
+              {search || availableOnly
+                ? (fr ? "Aucun résultat. Essayez une autre recherche ou réinitialisez les filtres." : "No matches. Try another search or reset the filters.")
+                : (fr ? "Aucun produit n’est actuellement disponible dans cette collection." : "No products are currently available in this collection.")}
             </div>
           )}
         </section>

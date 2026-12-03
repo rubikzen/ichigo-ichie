@@ -4,6 +4,7 @@ import { compactMenuProductForHome, compactShopProductForHome } from "@/lib/home
 import { HomePageContent } from "@/components/HomePageContent";
 import { getPublicSiteSettings } from "@/lib/settings-server";
 import { settingEnabled } from "@/lib/settings";
+import { prioritizeFeatured } from "@/lib/catalog-discovery";
 import "./styles/home-mobile-v496.css";
 
 export const revalidate = 30;
@@ -26,8 +27,7 @@ export default async function Home() {
     getCachedCatalog("shop"),
   ]);
   const compactShopProducts = shop.products.map(compactShopProductForHome);
-  const highlightedShopProducts = compactShopProducts.filter((product) => product.featured);
-  const shopFeaturedIds = (highlightedShopProducts.length ? highlightedShopProducts : compactShopProducts)
+  const shopFeaturedIds = prioritizeFeatured(compactShopProducts)
     .slice(0, 3)
     .map((product) => product.id);
   const compactMenuProducts = menu.products.map(compactMenuProductForHome);
