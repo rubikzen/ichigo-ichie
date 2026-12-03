@@ -56,7 +56,7 @@ test("completed pickup email confirms handoff and points to the order where invo
 
 test("automatic pickup emails run only for ready and completed after the status update succeeds", () => {
   const updateIndex = api.indexOf(
-    'const { error: updateError } = await supabase.from("orders").update(patch)',
+    'const { data: updatedOrder, error: updateError } = await supabase.from("orders").update(patch)',
   );
   const pickupIndex = api.indexOf(
     'if (order.order_type === "pickup" && status && status !== order.status)',
@@ -64,6 +64,7 @@ test("automatic pickup emails run only for ready and completed after the status 
   assert.notEqual(updateIndex, -1, "order update contract missing");
   assert.notEqual(pickupIndex, -1, "pickup email contract missing");
   assert.ok(updateIndex < pickupIndex, "pickup email must happen after order update");
+  assert.ok(api.includes("if (!updatedOrder)"), "must reject stale updates before email");
   assert.match(api, /status === "ready"\s*\? "pickup_ready"/);
   assert.match(api, /status === "completed"\s*\? "pickup_completed"/);
   assert.doesNotMatch(api, /status === "preparing"\s*\? "pickup_preparing"/);
