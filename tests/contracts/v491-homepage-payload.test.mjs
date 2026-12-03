@@ -15,7 +15,7 @@ test("V491 compacts shop products before they cross the homepage server/client b
   assert.match(page, /compactShopProductForHome/);
   assert.match(page, /shop\.products\.map\(compactShopProductForHome\)/);
   assert.match(page, /shopProducts=\{compactShopProducts\}/);
-  assert.match(page, /highlightedShopProducts = compactShopProducts\.filter/);
+  assert.match(page, /shopFeaturedIds = prioritizeFeatured\(compactShopProducts\)/);
 });
 
 test("V491 keeps storefront interactions while removing backend-only shop payload", () => {
