@@ -5,6 +5,8 @@ import { ensureInvoiceForOrder } from "@/lib/invoice";
 import { PAYMENT_UNPAID_SOURCE_STATES } from "@/lib/stripe-order-transitions";
 import { isHistoricalExpiredOrder, EXPIRED_ORDER_RECOVERY_MAX_AGE_MS } from "@/lib/order-recovery-window";
 import { PublicApiError } from "@/lib/public-api";
+import { claimStripeCheckoutAttempt } from "@/lib/stripe-checkout-attempt";
+import { getCommerceEnvironment } from "@/lib/runtime-environment";
 
 let stripeClient: Stripe | null | undefined;
 
@@ -66,10 +68,11 @@ export async function createOrReuseStripeCheckout(
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select("id,order_number,order_type,status,created_at,public_token,payment_status,payment_method,stripe_checkout_session_id,customer_email,shipping_fee,shipping_method_name,total,stock_reserved,promo_code_id,promo_code,discount_amount,promo_reserved,order_items(id,product_name,quantity,unit_price,choices)")
+    .select("id,order_number,order_type,status,created_at,public_token,payment_status,payment_method,environment,stripe_checkout_session_id,stripe_checkout_attempt_id,stripe_checkout_attempt_expires_at,stripe_checkout_attempt_previous_session_id,customer_email,shipping_fee,shipping_method_name,total,stock_reserved,promo_code_id,promo_code,discount_amount,promo_reserved,order_items(id,product_name,quantity,unit_price,choices)")
     .eq("id", orderId)
     .single();
   if (error || !order) throw error ?? new Error("Commande introuvable.");
+  if (order.environment !== getCommerceEnvironment()) throw new PublicApiError("Environnement de paiement incompatible.", 409, "ORDER_REFERENCE_MISMATCH");
   const paymentDeadline = new Date(Date.parse(order.created_at) + EXPIRED_ORDER_RECOVERY_MAX_AGE_MS).toISOString();
 
   if (order.status === "cancelled" || order.status === "refunded" ||
@@ -177,7 +180,7 @@ export async function createOrReuseStripeCheckout(
     }
   }
 
-  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = (order.order_items ?? []).map((item: any) => ({
+  const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = [...(order.order_items ?? [])].sort((a, b) => String(a.id).localeCompare(String(b.id))).map((item: any) => ({
     quantity: Number(item.quantity),
     price_data: {
       currency: "eur",
@@ -203,6 +206,7 @@ export async function createOrReuseStripeCheckout(
 
   if (!lineItems.length) throw new Error("La commande ne contient aucun article.");
 
+  const attempt = await claimStripeCheckoutAttempt(supabase, order);
   const discountAmount = Math.round(Number(order.discount_amount || 0) * 100);
   let discounts: { coupon: string }[] | undefined;
   if (discountAmount > 0) {
@@ -212,12 +216,12 @@ export async function createOrReuseStripeCheckout(
       duration: "once",
       name: order.promo_code ? `Code promo ${String(order.promo_code).slice(0, 40)}` : "Réduction Ichigo Ichie",
       metadata: { order_id: order.id, promo_code: String(order.promo_code || "") },
-    });
+    }, { idempotencyKey: attempt.coupon });
     discounts = [{ coupon: coupon.id }];
   }
 
-  const expiresAt = Math.floor(Date.now() / 1000) + 31 * 60;
-  const session = await stripe.checkout.sessions.create({
+  const expiresAt = attempt.expiresAt;
+  const createdSession = await stripe.checkout.sessions.create({
     mode: "payment",
     ui_mode: "elements",
     line_items: lineItems,
@@ -235,6 +239,7 @@ export async function createOrReuseStripeCheckout(
       order_id: order.id,
       order_number: order.order_number,
       public_token: order.public_token,
+      checkout_attempt_id: attempt.id,
     },
     payment_intent_data: {
       metadata: {
@@ -242,10 +247,14 @@ export async function createOrReuseStripeCheckout(
         order_number: order.order_number,
       },
     },
-  });
+  }, { idempotencyKey: attempt.session });
 
-  if (!session.client_secret) {
-    throw new Error("Stripe n’a pas retourné de client secret pour le paiement intégré.");
+  // The idempotency cache can contain an older representation of the session.
+  // Retrieve its current state before attachment or returning a client secret.
+  let session = await stripe.checkout.sessions.retrieve(createdSession.id);
+  if (session.payment_status === "paid") {
+    await markStripeOrderPaid(supabase, session);
+    return { clientSecret: null, sessionId: session.id, trackingUrl, paymentDeadline, alreadyPaid: true };
   }
 
   // Never let a late checkout attempt regress a paid/refunded order or
@@ -255,16 +264,49 @@ export async function createOrReuseStripeCheckout(
     payment_status: "pending",
     stripe_checkout_session_id: session.id,
     payment_expires_at: new Date(expiresAt * 1000).toISOString(),
-  }).eq("id", order.id).neq("status", "cancelled").neq("status", "refunded").in("payment_status", [...PAYMENT_UNPAID_SOURCE_STATES]);
+  }).eq("id", order.id).eq("stripe_checkout_attempt_id", attempt.id).neq("status", "cancelled").neq("status", "refunded").in("payment_status", [...PAYMENT_UNPAID_SOURCE_STATES]);
 
   attachment = order.stripe_checkout_session_id
     ? attachment.eq("stripe_checkout_session_id", order.stripe_checkout_session_id)
     : attachment.is("stripe_checkout_session_id", null);
   const { data: attachedOrder, error: updateError } = await attachment.select("id").maybeSingle();
-  if (updateError || !attachedOrder) {
-    try { await stripe.checkout.sessions.expire(session.id); }
-    catch (expireError) { console.error("Could not expire unattached Checkout Session", expireError); }
-    throw updateError ?? new Error("La commande a changé pendant le paiement. Actualisez et réessayez.");
+  // A DB error is ambiguous: another request may already have attached this
+  // exact idempotent session. Never expire the winning session on that basis.
+  if (updateError) throw updateError;
+  if (!attachedOrder) {
+    const { data: latest, error: latestError } = await supabase.from("orders")
+      .select("status,payment_status,stripe_checkout_session_id")
+      .eq("id", order.id).maybeSingle();
+    if (latestError) throw latestError;
+    if (latest?.stripe_checkout_session_id === session.id && latest.payment_status === "paid") {
+      return { clientSecret: null, sessionId: session.id, trackingUrl, paymentDeadline, alreadyPaid: true };
+    }
+    if (!latest || latest.stripe_checkout_session_id !== session.id ||
+        ["cancelled", "refunded"].includes(latest.status) ||
+        !PAYMENT_UNPAID_SOURCE_STATES.includes(latest.payment_status)) {
+      // A session never attached to this order must not be exposed.
+      if (latest && latest.stripe_checkout_session_id !== session.id && session.status === "open") {
+        await stripe.checkout.sessions.expire(session.id);
+      }
+      throw new PublicApiError("La commande a changé. Actualisez et réessayez.", 409, "PAYMENT_ATTEMPT_IN_PROGRESS");
+    }
+  }
+
+  session = await stripe.checkout.sessions.retrieve(session.id);
+  if (session.payment_status === "paid") {
+    await markStripeOrderPaid(supabase, session);
+    return { clientSecret: null, sessionId: session.id, trackingUrl, paymentDeadline, alreadyPaid: true };
+  }
+  if (session.status === "complete") throw new PublicApiError("Vérification du paiement en cours.", 409, "PAYMENT_CONFIRMATION_PENDING");
+  if (session.status === "open" && Date.now() >= Date.parse(paymentDeadline)) {
+    session = await stripe.checkout.sessions.expire(session.id);
+  }
+  if (session.status === "expired") {
+    await markStripeOrderUnpaid(supabase, session, "expired");
+    throw new PublicApiError("La session de paiement a expiré.", 409, Date.now() >= Date.parse(paymentDeadline) ? "ORDER_ATTEMPT_CLOSED" : "PAYMENT_ATTEMPT_IN_PROGRESS");
+  }
+  if (session.status !== "open" || !session.client_secret) {
+    throw new Error("La session de paiement Stripe doit être vérifiée.");
   }
 
   // An expiry webhook for the superseded session may have released the stock
