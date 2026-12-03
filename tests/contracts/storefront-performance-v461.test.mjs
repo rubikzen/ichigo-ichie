@@ -35,7 +35,8 @@ test("V461 keeps the homepage LCP hero eager while lazifying story media", () =>
   const storyStart = home.indexOf('className={`house-media-v226');
   assert.ok(heroStart >= 0 && storyStart > heroStart);
   const hero = home.slice(heroStart, storyStart);
-  assert.match(hero, /priority/);
+  assert.match(hero, /loading="eager"/);
+  assert.match(hero, /fetchPriority="high"/);
   assert.doesNotMatch(hero, /loading="lazy"/);
   assert.match(home.slice(storyStart), /loading="lazy"/);
 });
