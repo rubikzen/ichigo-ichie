@@ -38,3 +38,8 @@
 .catalog-stock-filter-v514 input { width:18px; height:18px; accent-color:#285642; }
 .catalog-discovery-v514 :focus-visible { outline:2px solid #285642; outline-offset:3px; }
 @media(max-width:640px) { .catalog-discovery-v514 { gap:6px 12px; } .catalog-search-v514 { flex-basis:100%; } }
+
+/* Lighthouse: retain the seasonal palette while making labels legible. */
+.house-section-v226 .house-fact-v226 small { color: #4b5e50; }
+.shop-collection-seo-bridge-v473 .eyebrow { color: #f3dbb4; }
+html[data-seasonal-theme="christmas"] .shop-collection-seo-bridge-v473 .eyebrow { color: #f3dbb4; }

@@ -221,14 +221,14 @@ function ProductCardStateful({ product, purchaseOnly }: { product: Product; purc
 
   return <>
     <article className={`product-card product-card-compact${purchaseOnly ? " product-card-purchase-only-v513" : ""}`}>
-      {!purchaseOnly && <button className="product-image-button" onClick={(event) => openProductDetails(event.currentTarget)} aria-label={name}>
+      {!purchaseOnly && <button className="product-image-button" onClick={(event) => openProductDetails(event.currentTarget)} aria-label={[name, product.badge, gallery.length > 1 ? `${gallery.length} photos` : ""].filter(Boolean).join(" · ")}>
         <SafeImage
           className="product-image"
           src={coverImage}
           alt={name}
           width={800}
           height={656}
-          sizes="(max-width: 720px) calc(100vw - 24px), (max-width: 1100px) 50vw, 33vw"
+          sizes="(max-width: 359px) calc(100vw - 32px), (max-width: 640px) calc(50vw - 24px), (max-width: 820px) 50vw, (max-width: 1100px) 33vw, 33vw"
           loading="lazy"
         />
         {product.badge && <span className="badge">{product.badge}</span>}
