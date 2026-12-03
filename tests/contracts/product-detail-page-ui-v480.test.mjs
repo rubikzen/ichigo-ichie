@@ -79,7 +79,7 @@ test("V480 removes duplicated storefront editorial only inside the embedded purc
 });
 
 test("V480 preserves ProductCard as the sole purchase engine", () => {
-  assert.match(page, /<ProductCard product=\{product\} \/>/);
+  assert.match(page, /<ProductCard product=\{product\} purchaseOnly \/>/);
   assert.doesNotMatch(page, /addItem\(/);
   assert.doesNotMatch(page, /setQuantity\(/);
   assert.doesNotMatch(page, /removeItem\(/);
