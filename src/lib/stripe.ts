@@ -77,7 +77,21 @@ export async function createOrReuseStripeCheckout(
   }
 
   if (isHistoricalExpiredOrder(order)) {
-    throw new PublicApiError("Cette ancienne commande a expiré. Créez une nouvelle commande aux conditions actuelles.", 409, "ORDER_ATTEMPT_CLOSED");
+    // Never reject a payment which Stripe already accepted near the deadline.
+    if (order.stripe_checkout_session_id) {
+      const prior = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
+      if (prior.payment_status === "paid") {
+        await markStripeOrderPaid(supabase, prior);
+        return { clientSecret: null, sessionId: prior.id, trackingUrl: `${siteOrigin(requestOrigin)}/commande/${order.public_token}`, alreadyPaid: true };
+      }
+      if (prior.status === "complete") throw new PublicApiError("Vérification du paiement en cours.", 409, "PAYMENT_CONFIRMATION_PENDING");
+      if (prior.status === "open") {
+        const expired = await stripe.checkout.sessions.expire(prior.id);
+        if (expired.status !== "expired") throw new Error("La session précédente n’a pas expiré.");
+        await markStripeOrderUnpaid(supabase, expired, "expired");
+      }
+    }
+    throw new PublicApiError("Le délai de 30 minutes est écoulé. Retournez à la boutique et ajoutez de nouveau les produits.", 409, "ORDER_ATTEMPT_CLOSED");
   }
 
   assertMinimumOnlinePayment(Number(order.total || 0));
