@@ -39,7 +39,8 @@ export async function POST(request: Request) {
     const locale = clean(body.locale, 2) === "en" ? "en" : "fr";
 
     const keys = ["contact_first_name_required", "contact_last_name_required", "contact_email_required", "contact_phone_required", "contact_message_required", "support_email"];
-    const { data: settingRows } = await supabase.from("site_settings").select("key,value").in("key", keys);
+    const { data: settingRows, error: settingsError } = await supabase.from("site_settings").select("key,value").in("key", keys);
+    if (settingsError) throw settingsError;
     const settings = Object.fromEntries((settingRows ?? []).map((row) => [row.key, settingString(row.value)]));
 
     if (isEnabled(settings.contact_first_name_required, true) && !firstName) return NextResponse.json({ error: locale === "fr" ? "Prénom requis." : "First name is required." }, { status: 400 });
@@ -61,8 +62,9 @@ export async function POST(request: Request) {
       const fullName = [firstName, lastName].filter(Boolean).join(" ") || "Visiteur du site";
       const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26362d"><h2>Nouveau message — Ichigo Ichie</h2><p><strong>De :</strong> ${escapeHtml(fullName)}</p><p><strong>E-mail :</strong> ${escapeHtml(email || "—")}</p><p><strong>Téléphone :</strong> ${escapeHtml(phone || "—")}</p><p><strong>Message :</strong></p><p style="white-space:pre-wrap">${escapeHtml(message)}</p></div>`;
       try {
-        const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json" }, body: JSON.stringify({ from, to: [to], reply_to: email || undefined, subject: `Nouveau message contact — ${fullName}`, html }), signal: AbortSignal.timeout(8000) });
+        const response = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${apiKey}`, "content-type": "application/json", "Idempotency-Key": `contact-${inserted.id}` }, body: JSON.stringify({ from, to: [to], reply_to: email || undefined, subject: `Nouveau message contact — ${fullName}`, html }), signal: AbortSignal.timeout(8000) });
         if (!response.ok) console.error("Contact notification rejected", { messageId: inserted.id, status: response.status });
+        else console.info("Contact notification accepted", { messageId: inserted.id });
       } catch (notificationError) {
         console.error("Contact notification email error", { messageId: inserted.id, error: notificationError instanceof Error ? notificationError.name : "unknown" });
       }
