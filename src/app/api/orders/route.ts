@@ -205,11 +205,23 @@ export async function POST(request: Request) {
 
     const { data: existingOrder, error: existingError } = await supabase
       .from("orders")
-      .select("id,order_number,public_token,total,pickup_time,order_type,source_channel,shipping_method_name,shipping_fee,package_weight_g,payment_status,payment_method,promo_code,discount_amount")
+      .select("id,order_number,public_token,total,pickup_time,order_type,source_channel,shipping_method_name,shipping_fee,package_weight_g,payment_status,payment_method,promo_code,discount_amount,status,environment,customer_email,order_items(id)")
       .eq("client_reference", clientReference)
       .maybeSingle();
     if (existingError) throw existingError;
     if (existingOrder) {
+      // A reference is a browser-generated capability; never disclose another
+      // environment's order or return a checkout session for a different email.
+      if (existingOrder.environment !== getCommerceEnvironment() ||
+          String(existingOrder.customer_email || "").trim().toLowerCase() !== email) {
+        return NextResponse.json({ error: "Référence de commande incompatible.", code: "ORDER_REFERENCE_MISMATCH" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      }
+      if (existingOrder.status === "cancelled" || existingOrder.status === "refunded" || existingOrder.payment_status === "refunded") {
+        return NextResponse.json({ error: "Cette commande est clôturée. Confirmez à nouveau pour commencer une nouvelle commande.", code: "ORDER_ATTEMPT_CLOSED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      }
+      if (!existingOrder.order_items?.length) {
+        return NextResponse.json({ error: "Votre commande est en cours de création. Réessayez dans quelques instants.", code: "ORDER_ATTEMPT_IN_PROGRESS" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+      }
       if (paymentMethod === "online" && existingOrder.payment_status !== "paid") {
         // Idempotency reuses the *stored* order, not the submitted orderType.
         // Re-check its actual fulfilment mode so a client cannot bypass an

@@ -6,6 +6,7 @@ import { useCart } from "@/components/CartProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useSiteSettings } from "@/components/SiteSettingsProvider";
 import { checkoutFulfilmentModes } from "@/lib/checkout-fulfilment";
+import { checkoutAttemptFingerprint, readCheckoutAttempt, saveCheckoutAttempt, clearCheckoutAttempt, CHECKOUT_ATTEMPT_MAX_AGE_MS } from "@/lib/checkout-attempt";
 import EmbeddedStripePayment from "@/components/EmbeddedStripePayment";
 import type { CartItem } from "@/lib/types";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
@@ -162,6 +163,9 @@ export default function CheckoutPage() {
       : "";
   const [pickupMode, setPickupMode] = useState<"asap" | "scheduled">("asap");
   const clientReferenceRef = useRef<string | null>(null);
+  const attemptFingerprintRef = useRef("");
+  const attemptCreatedAtRef = useRef(0);
+  const submitInFlight = useRef(false);
   const beginCheckoutTracked = useRef(false);
   const [quote, setQuote] = useState<ShippingQuoteResult | null>(null);
   const [quoteError, setQuoteError] = useState("");
@@ -508,8 +512,7 @@ export default function CheckoutPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const clientReference = clientReferenceRef.current ?? window.crypto.randomUUID();
-    clientReferenceRef.current = clientReference;
+    if (submitInFlight.current || paymentSession) return;
     if (unavailableMessage) {
       setError(unavailableMessage);
       return;
@@ -550,7 +553,6 @@ export default function CheckoutPage() {
       }
     }
     const payload = {
-      clientReference,
       customer: {
         firstName: String(form.get("firstName") || ""),
         lastName: String(form.get("lastName") || ""),
@@ -574,13 +576,33 @@ export default function CheckoutPage() {
       promoCode: appliedPromo?.code || "",
       items: cartPayload(items),
     };
+    submitInFlight.current = true;
     try {
-      const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      const fingerprint = await checkoutAttemptFingerprint(payload);
+      const restored = readCheckoutAttempt(fingerprint);
+      if (restored) {
+        clientReferenceRef.current = restored.reference;
+        attemptCreatedAtRef.current = restored.createdAt;
+      } else if (attemptFingerprintRef.current !== fingerprint ||
+          Date.now() - attemptCreatedAtRef.current >= CHECKOUT_ATTEMPT_MAX_AGE_MS) {
+        clientReferenceRef.current = null;
+        attemptCreatedAtRef.current = Date.now();
+      }
+      attemptFingerprintRef.current = fingerprint;
+      const clientReference = clientReferenceRef.current ?? window.crypto.randomUUID();
+      clientReferenceRef.current = clientReference;
+      saveCheckoutAttempt({ fingerprint, reference: clientReference, createdAt: attemptCreatedAtRef.current });
+      const response = await fetch("/api/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...payload, clientReference }) });
       const raw = await response.text();
       let data: any = {};
       try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
       if (!response.ok) {
         const responseCode = String(data.code || "ORDER_HTTP_ERROR");
+        if (responseCode === "ORDER_ATTEMPT_CLOSED") {
+          clearCheckoutAttempt();
+          clientReferenceRef.current = null;
+          attemptFingerprintRef.current = "";
+        }
         setError(
           responseCode === "ORDER_PAYMENT_MINIMUM"
             ? minimumPaymentMessage(language)
@@ -634,6 +656,7 @@ export default function CheckoutPage() {
       setErrorReference("");
       setErrorDebug(process.env.NODE_ENV !== "production" && e instanceof Error ? e.message : "");
     } finally {
+      submitInFlight.current = false;
       setLoading(false);
     }
   }
