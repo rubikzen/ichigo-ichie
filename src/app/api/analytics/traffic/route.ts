@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { safeAnalyticsPath } from "@/lib/analytics-path";
 import { consumeRateLimit } from "@/lib/public-api";
 import { createServiceSupabase } from "@/lib/supabase/admin";
 
@@ -10,10 +11,7 @@ function cleanSessionId(value: unknown) {
 }
 
 function cleanPath(value: unknown) {
-  if (typeof value !== "string") return "/";
-  const path = value.split(/[?#]/, 1)[0]?.trim() || "/";
-  if (!path.startsWith("/")) return "/";
-  return path.slice(0, 180);
+  return safeAnalyticsPath(value);
 }
 
 function shouldIgnorePath(pathname: string) {
@@ -58,6 +56,7 @@ export async function POST(request: Request) {
   let input: Record<string, unknown>;
   try {
     input = await request.json();
+    if (!input || typeof input !== "object" || Array.isArray(input)) return NextResponse.json({ ok: false }, { status: 400 });
   } catch {
     return NextResponse.json({ ok: false }, { status: 400 });
   }
