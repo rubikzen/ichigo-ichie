@@ -106,7 +106,7 @@ test("V479 compacts the mobile public header without removing language account o
 test("V479 preserves all ProductCard commerce and accessibility behavior", () => {
   assert.match(
     card,
-    /<article className="product-card product-card-compact">/,
+    /<article className=\{`product-card product-card-compact\$\{purchaseOnly/,
   );
   assert.match(card, /const stockLimitReached =/);
   assert.match(card, /const handleAdd = \(\) =>/);
