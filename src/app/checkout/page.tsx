@@ -680,7 +680,7 @@ export default function CheckoutPage() {
     </div>
   </div></section>;
 
-  if (!items.length) return <section className="checkout-page"><div className="empty-state"><h1>{language === "fr" ? "Votre panier est vide" : "Your cart is empty"}</h1><Link className="button primary" href="/#boutique">Boutique</Link></div></section>;
+  if (!items.length) return <section className="checkout-page"><div className="empty-state"><h1>{language === "fr" ? "Votre panier est vide" : "Your cart is empty"}</h1>{errorCode === "ORDER_ATTEMPT_CLOSED" && <p>{language === "fr" ? "Le délai de paiement est écoulé. Ajoutez de nouveau vos produits depuis la boutique." : "The payment window has ended. Add your products again from the shop."}</p>}<Link className="button primary" href="/#boutique">Boutique</Link></div></section>;
 
   return <section className="checkout-page checkout-page-v460 checkout-page-v481" data-checkout-conversion-v481>
     <Link className="checkout-back-v460" href="/panier">← {language === "fr" ? "Retour au panier" : "Back to cart"}</Link>
