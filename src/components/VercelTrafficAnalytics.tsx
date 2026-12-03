@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { safeAnalyticsPath } from "@/lib/analytics-path";
 
 type AnalyticsEvent = {
   url: string;
@@ -63,7 +64,7 @@ function trafficSessionId() {
 function recordFirstPartyPageview(pathname: string) {
   const body = JSON.stringify({
     session_id: trafficSessionId(),
-    path: pathname,
+    path: safeAnalyticsPath(pathname),
   });
 
   try {
@@ -106,9 +107,13 @@ export function VercelTrafficAnalytics() {
     va("beforeSend", (event) => {
       try {
         const eventPathname = new URL(event.url).pathname;
-        return shouldIgnorePath(eventPathname) ? null : event;
-      } catch {
+        if (shouldIgnorePath(eventPathname)) return null;
+        const safePath = safeAnalyticsPath(eventPathname);
+        // Do not send private tracking URLs or their query strings to third-party analytics.
+        if (safePath !== eventPathname || ["/commande", "/compte", "/retrait", "/checkout", "/restock/desinscription"].includes(safePath)) return null;
         return event;
+      } catch {
+        return null;
       }
     });
 
