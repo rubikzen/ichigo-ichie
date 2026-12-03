@@ -21,3 +21,10 @@
     contain-intrinsic-size: auto 680px;
   }
 }
+
+/* Focused purchase panel and readable payment timer. */
+.product-card-purchase-only-v513 { border: 0; box-shadow: none; background: transparent; }
+.product-card-purchase-only-v513 .product-copy { padding: 0; }
+.payment-deadline-v513 { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: #edf3e9; color: #244c3d; font-size: 14px; margin: 0 0 14px; }
+.payment-deadline-v513 strong { font-variant-numeric: tabular-nums; font-size: 18px; white-space: nowrap; }
+.payment-deadline-v513.is-urgent { background: #fbeee8; color: #963e32; }
