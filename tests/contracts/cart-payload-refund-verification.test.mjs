@@ -14,7 +14,7 @@ test("cart projection retains purchasing fields and omits marketing payload",()=
 });
 test("refund webhook retrieves current Stripe state and refuses mismatched full-refund evidence",()=>{
  const route=src("src/app/api/stripe/webhook/route.ts");
- for(const guard of ['stripe.refunds.retrieve(notifiedRefund.id)','intentId !== order.stripe_payment_intent_id','refund.amount !== Math.round(Number(order.total) * 100)','refund.currency !== "eur"','refund.livemode !== (order.environment === "live")'])assert.ok(route.includes(guard),guard);
+ for(const guard of ['stripe.refunds.retrieve(notifiedRefund.id)','syncRefund(supabase, currentRefund, event.livemode)','intentId !== order.stripe_payment_intent_id','refund.amount !== Math.round(Number(order.total) * 100)','refund.currency !== "eur"','livemode !== (order.environment === "live")'])assert.ok(route.includes(guard),guard);
  assert.ok(route.indexOf('refund.amount !== Math.round')<route.indexOf('payment_status: "refunded"'));
 });
 test("contact reads settings reliably and logs acceptance without personal details",()=>{
