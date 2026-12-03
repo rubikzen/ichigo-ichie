@@ -248,6 +248,7 @@ export async function POST(request: Request) {
           discountAmount: Number(existingOrder.discount_amount || 0),
           checkoutSessionClientSecret: session.clientSecret,
           checkoutSessionId: session.sessionId,
+          paymentDeadline: session.paymentDeadline,
           trackingUrl: session.trackingUrl,
           paymentComplete: session.alreadyPaid,
           duplicate: true,
@@ -475,6 +476,7 @@ export async function POST(request: Request) {
           paymentStatus: session.alreadyPaid ? "paid" : "pending",
           checkoutSessionClientSecret: session.clientSecret,
           checkoutSessionId: session.sessionId,
+          paymentDeadline: session.paymentDeadline,
           trackingUrl: session.trackingUrl,
           paymentComplete: session.alreadyPaid,
         });
