@@ -27,7 +27,7 @@ test("existing mobile compact product media remains 4 by 3", () => {
 });
 
 test("V411 leaves product data stock cart and modal behavior untouched", () => {
-  assert.match(card, /<article className="product-card product-card-compact">/);
+  assert.match(card, /<article className=\{`product-card product-card-compact\$\{purchaseOnly/);
   assert.match(card, /<SafeImage[\s\S]*className="product-image"/);
   assert.match(card, /const stockLimitReached =/);
   assert.match(card, /const handleAdd = \(\) =>/);
