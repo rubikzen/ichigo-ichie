@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getCommerceEnvironment } from "@/lib/runtime-environment";
 import { getStripeServer, markStripeOrderPaid } from "@/lib/stripe";
+import { hasUnattachedCheckoutAttempt } from "@/lib/stripe-attempt-snapshot";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 import { processRestockNotificationsForOrder } from "@/lib/restock-notifications";
 
 const UUID_RE =
@@ -78,7 +80,7 @@ async function loadOrder(supabase: any, orderId: string) {
   const { data, error } = await supabase
     .from("orders")
     .select(
-      "id,order_number,order_type,status,payment_status,payment_method,created_at,payment_expires_at,stripe_checkout_session_id,stock_reserved,promo_reserved,promo_code_id,promo_redeemed_at,environment,archived_at",
+      "id,order_number,order_type,status,payment_status,payment_method,created_at,payment_expires_at,stripe_checkout_session_id,stripe_checkout_attempt_id,stripe_checkout_attempt_previous_session_id,stock_reserved,promo_reserved,promo_code_id,promo_redeemed_at,environment,archived_at",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -262,6 +264,16 @@ export async function POST(request: Request) {
       });
     }
 
+    // Never release while a checkout request might have succeeded without a response.
+    if (hasUnattachedCheckoutAttempt(order)) {
+      return jsonError("Une tentative Stripe doit être vérifiée. Aucune réservation n’a été libérée.", 409);
+    }
+    // For online orders still within the recovery window, use the shared
+    // cancellation flow rather than racing a possible new payment attempt.
+    if (order.payment_method === "online" && order.status !== "cancelled" && !isHistoricalExpiredOrder(order)) {
+      return jsonError("La fenêtre de paiement est encore active. Utilisez l’annulation de commande.", 409);
+    }
+
     // Secure Stripe before touching stock. Recovery never releases an order
     // while a Checkout Session can still become paid.
     if (order.payment_method === "online" && order.stripe_checkout_session_id) {
@@ -291,7 +303,10 @@ export async function POST(request: Request) {
         }
 
         if (session.status === "open") {
-          await stripe.checkout.sessions.expire(session.id);
+          const expired = await stripe.checkout.sessions.expire(session.id);
+          if (expired.status !== "expired") return jsonError("La session Stripe doit être vérifiée.", 409);
+        } else if (session.status !== "expired") {
+          return jsonError("La session Stripe doit être vérifiée.", 409);
         }
       } catch (stripeError) {
         console.error("Commerce recovery Stripe error", stripeError);
@@ -370,6 +385,10 @@ export async function POST(request: Request) {
 
     const latest = await loadOrder(supabase, order.id);
     if (!latest) return jsonError("Commande introuvable.", 404);
+
+    if (hasUnattachedCheckoutAttempt(latest) || latest.stripe_checkout_attempt_id !== order.stripe_checkout_attempt_id || latest.stripe_checkout_session_id !== order.stripe_checkout_session_id) {
+      return jsonError("La tentative Stripe a changé. Actualisez le diagnostic.", 409);
+    }
 
     if (processedPayment(latest.payment_status)) {
       return jsonError(
