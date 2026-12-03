@@ -116,7 +116,7 @@ test("V479 preserves all ProductCard commerce and accessibility behavior", () =>
   assert.match(card, /RestockNotify/);
   assert.match(card, /import\("\.\/ProductModal"\)/);
   assert.match(modal, /product-modal product-modal-v28/);
-  assert.match(card, /aria-label=\{name\}/);
+  assert.match(card, /aria-label=\{\[name, product\.badge, gallery\.length > 1 \?/);
 });
 
 test("V479 remains presentation-only with no database checkout stock-engine or schema mutation", () => {

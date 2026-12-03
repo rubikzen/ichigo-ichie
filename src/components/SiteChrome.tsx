@@ -27,7 +27,7 @@ export function SiteChrome({
       <SeasonalDecor />
       <SiteHeader />
       <MatchaExploreNav />
-      <main>{children}</main>
+      {pathname === "/" ? children : <main>{children}</main>}
       <SiteFooter />
     </>
   );

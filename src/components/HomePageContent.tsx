@@ -114,7 +114,8 @@ export function HomePageContent({
                 alt=""
                 width={1200}
                 height={1000}
-                priority
+                loading="eager"
+                fetchPriority="high"
                 sizes="(max-width: 760px) calc(100vw - 36px), (max-width: 1200px) 45vw, 520px"
               />
               {t("home_hero_note1_fr", "home_hero_note1_en") && (

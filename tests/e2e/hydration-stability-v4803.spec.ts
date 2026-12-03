@@ -73,6 +73,7 @@ test("V480.3 fresh FR storefront hydrates cleanly across home, shop and product"
   await page.goto("/");
   await expect(page.locator("header.site-header-v261")).toBeVisible();
   await guard.settle();
+  await expect(page.locator("main")).toHaveCount(1);
   guard.expectClean("fresh FR homepage");
 
   await page.goto("/boutique");
