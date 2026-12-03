@@ -39,5 +39,6 @@ export default defineConfig({
       name: "chromium-mobile",
       use: { ...devices["Pixel 7"] },
     },
+    ...(process.env.E2E_WEBKIT === "1" ? [{ name: "webkit-mobile", use: { ...devices["iPhone 13"] } }] : []),
   ],
 });
