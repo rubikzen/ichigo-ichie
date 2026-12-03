@@ -35,6 +35,7 @@ export async function POST(request: Request) {
       paid: session.alreadyPaid,
       clientSecret: session.clientSecret,
       sessionId: session.sessionId,
+      paymentDeadline: session.paymentDeadline,
       trackingUrl: session.trackingUrl,
       orderNumber: order.order_number,
       total: Number(order.total || 0),
