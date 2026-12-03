@@ -255,7 +255,7 @@ export async function createOrReuseStripeCheckout(
     payment_status: "pending",
     stripe_checkout_session_id: session.id,
     payment_expires_at: new Date(expiresAt * 1000).toISOString(),
-  }).eq("id", order.id).in("payment_status", [...PAYMENT_UNPAID_SOURCE_STATES]);
+  }).eq("id", order.id).neq("status", "cancelled").neq("status", "refunded").in("payment_status", [...PAYMENT_UNPAID_SOURCE_STATES]);
 
   attachment = order.stripe_checkout_session_id
     ? attachment.eq("stripe_checkout_session_id", order.stripe_checkout_session_id)
@@ -273,8 +273,10 @@ export async function createOrReuseStripeCheckout(
   if (order.order_type === "shipping") {
     const { error: finalStockError } = await supabase.rpc("reserve_shop_order_stock", { p_order_id: order.id });
     if (finalStockError) {
-      try { await stripe.checkout.sessions.expire(session.id); }
-      catch (expireError) { console.error("Could not expire checkout without stock", expireError); }
+      // Do not release a reservation until Stripe has confirmed the session
+      // can no longer accept payment. An ambiguous provider response is recoverable.
+      const closedSession = await stripe.checkout.sessions.expire(session.id);
+      if (closedSession.status !== "expired") throw new Error("La session Stripe doit être vérifiée avant de libérer le stock.");
       const { error: cleanupError } = await supabase.rpc("finalize_shipping_checkout_unpaid", {
         p_order_id: order.id,
         p_session_id: session.id,
