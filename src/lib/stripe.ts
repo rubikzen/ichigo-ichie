@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMerchantOrderNotification, sendOrderEmail, sendPickupStaffOrderNotification } from "@/lib/order-email";
 import { ensureInvoiceForOrder } from "@/lib/invoice";
 import { PAYMENT_UNPAID_SOURCE_STATES } from "@/lib/stripe-order-transitions";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
+import { PublicApiError } from "@/lib/public-api";
 
 let stripeClient: Stripe | null | undefined;
 
@@ -64,7 +66,7 @@ export async function createOrReuseStripeCheckout(
 
   const { data: order, error } = await supabase
     .from("orders")
-    .select("id,order_number,order_type,status,public_token,payment_status,payment_method,stripe_checkout_session_id,customer_email,shipping_fee,shipping_method_name,total,stock_reserved,promo_code_id,promo_code,discount_amount,promo_reserved,order_items(id,product_name,quantity,unit_price,choices)")
+    .select("id,order_number,order_type,status,created_at,public_token,payment_status,payment_method,stripe_checkout_session_id,customer_email,shipping_fee,shipping_method_name,total,stock_reserved,promo_code_id,promo_code,discount_amount,promo_reserved,order_items(id,product_name,quantity,unit_price,choices)")
     .eq("id", orderId)
     .single();
   if (error || !order) throw error ?? new Error("Commande introuvable.");
@@ -72,6 +74,10 @@ export async function createOrReuseStripeCheckout(
   if (order.status === "cancelled" || order.status === "refunded" ||
       ["refunded", "refund_pending", "refund_failed"].includes(order.payment_status)) {
     throw new Error("Cette commande ne peut plus être payée.");
+  }
+
+  if (isHistoricalExpiredOrder(order)) {
+    throw new PublicApiError("Cette ancienne commande a expiré. Créez une nouvelle commande aux conditions actuelles.", 409, "ORDER_ATTEMPT_CLOSED");
   }
 
   assertMinimumOnlinePayment(Number(order.total || 0));
