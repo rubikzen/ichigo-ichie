@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
@@ -39,6 +39,7 @@ type EmbeddedStripePaymentProps = {
   language: "fr" | "en";
   orderNumber: string;
   returnUrl?: string | null;
+  paymentDeadline?: string | null;
 };
 
 function formatMoney(amount: number, language: "fr" | "en") {
@@ -48,11 +49,27 @@ function formatMoney(amount: number, language: "fr" | "en") {
   }).format(amount);
 }
 
-function PaymentContents({ total, language, orderNumber }: Omit<EmbeddedStripePaymentProps, "clientSecret" | "returnUrl">) {
+function PaymentContents({ total, language, orderNumber, paymentDeadline, returnUrl }: Omit<EmbeddedStripePaymentProps, "clientSecret">) {
   const checkoutState = useCheckoutElements();
   const [submitting, setSubmitting] = useState(false);
   const [paymentError, setPaymentError] = useState("");
   const [expressVisible, setExpressVisible] = useState(false);
+  const [deadlineReached, setDeadlineReached] = useState(false);
+  const deadline = paymentDeadline ? Date.parse(paymentDeadline) : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(deadline)) return;
+    const timer = window.setTimeout(() => setDeadlineReached(true), Math.max(0, deadline - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [deadline]);
+
+  const deadlinePassed = () => Number.isFinite(deadline) && Date.now() >= deadline;
+  if (deadlineReached && !submitting) {
+    const tracking = returnUrl?.split("?")[0];
+    return <div className="embedded-payment-error-v242" role="alert">
+      <p>{language === "fr" ? "Le délai de 30 minutes est écoulé. Vérifiez votre commande avant de recommencer vos achats." : "The 30-minute window has ended. Check your order before shopping again."}</p>
+      {tracking && <a className="button primary" href={tracking}>{language === "fr" ? "Vérifier ma commande" : "Check my order"}</a>}
+    </div>;
+  }
 
   if (checkoutState.type === "loading") {
     return <div className="embedded-payment-loading-v242">{language === "fr" ? "Chargement du paiement sécurisé…" : "Loading secure payment…"}</div>;
@@ -65,7 +82,7 @@ function PaymentContents({ total, language, orderNumber }: Omit<EmbeddedStripePa
   const { checkout } = checkoutState;
 
   async function confirmStandardPayment() {
-    if (submitting) return;
+    if (submitting || deadlinePassed()) return;
     setSubmitting(true);
     setPaymentError("");
     markPaymentConfirmationStarted(orderNumber);
@@ -86,7 +103,7 @@ function PaymentContents({ total, language, orderNumber }: Omit<EmbeddedStripePa
   }
 
   async function confirmExpressPayment(event: any) {
-    if (submitting) return;
+    if (submitting || deadlinePassed()) return;
     setSubmitting(true);
     setPaymentError("");
     markPaymentConfirmationStarted(orderNumber);
@@ -217,6 +234,6 @@ export default function EmbeddedStripePayment(props: EmbeddedStripePaymentProps)
   }
 
   return <CheckoutElementsProvider stripe={stripePromise} options={options}>
-    <PaymentContents total={props.total} language={props.language} orderNumber={props.orderNumber} />
+    <PaymentContents total={props.total} language={props.language} orderNumber={props.orderNumber} paymentDeadline={props.paymentDeadline} returnUrl={props.returnUrl} />
   </CheckoutElementsProvider>;
 }
