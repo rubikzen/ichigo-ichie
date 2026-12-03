@@ -27,7 +27,7 @@ test("shipping cannot be completed without a tracking number", () => {
 
 test("shipping email is attempted only after the order update succeeds", () => {
   const updateIndex = adminApi.indexOf(
-    'const { error: updateError } = await supabase.from("orders").update(patch)',
+    'const { data: updatedOrder, error: updateError } = await supabase.from("orders").update(patch)',
   );
   const emailIndex = adminApi.indexOf(
     'sendOrderEmail(supabase, id, "shipping")',
@@ -39,6 +39,7 @@ test("shipping email is attempted only after the order update succeeds", () => {
     updateIndex < emailIndex,
     "shipping email must happen after the order update",
   );
+  assert.ok(adminApi.includes("if (!updatedOrder)"), "must reject stale updates before email");
   assert.match(
     adminApi,
     /order\.order_type === "shipping" && status === "completed"/,
