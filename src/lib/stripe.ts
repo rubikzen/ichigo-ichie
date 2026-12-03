@@ -93,6 +93,8 @@ export async function createOrReuseStripeCheckout(
         const expired = await stripe.checkout.sessions.expire(prior.id);
         if (expired.status !== "expired") throw new Error("La session précédente n’a pas expiré.");
         await markStripeOrderUnpaid(supabase, expired, "expired");
+      } else if (prior.status === "expired") {
+        await markStripeOrderUnpaid(supabase, prior, "expired");
       }
     }
     throw new PublicApiError("Le délai de 30 minutes est écoulé. Retournez à la boutique et ajoutez de nouveau les produits.", 409, "ORDER_ATTEMPT_CLOSED");
@@ -162,6 +164,19 @@ export async function createOrReuseStripeCheckout(
         .select("id").maybeSingle();
       if (reuseError) throw reuseError;
       if (!reusedOrder) throw new Error("La commande a changé pendant le paiement. Actualisez et réessayez.");
+      // Time may have elapsed during reservation and provider reconciliation.
+      if (Date.now() >= Date.parse(paymentDeadline)) {
+        const latestSession = await stripe.checkout.sessions.retrieve(existing.id);
+        if (latestSession.payment_status === "paid") {
+          await markStripeOrderPaid(supabase, latestSession);
+          return { clientSecret: null, sessionId: latestSession.id, trackingUrl, paymentDeadline, alreadyPaid: true };
+        }
+        if (latestSession.status === "complete") throw new PublicApiError("Vérification du paiement en cours.", 409, "PAYMENT_CONFIRMATION_PENDING");
+        const closedSession = latestSession.status === "open" ? await stripe.checkout.sessions.expire(latestSession.id) : latestSession;
+        if (closedSession.status !== "expired") throw new Error("La session précédente n’a pas expiré.");
+        await markStripeOrderUnpaid(supabase, closedSession, "expired");
+        throw new PublicApiError("Le délai de 30 minutes est écoulé. Ajoutez de nouveau vos produits.", 409, "ORDER_ATTEMPT_CLOSED");
+      }
 
       return {
         clientSecret: existing.client_secret,
