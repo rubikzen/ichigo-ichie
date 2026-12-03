@@ -39,7 +39,7 @@ test("V459 gives mobile customers a direct accessible jump to the existing purch
 });
 
 test("V459 keeps every cart variant stock and restock mutation delegated to ProductCard", () => {
-  assert.match(page, /<ProductCard product=\{product\} \/>/);
+  assert.match(page, /<ProductCard product=\{product\} purchaseOnly \/>/);
   assert.doesNotMatch(page, /addItem\(/);
   assert.doesNotMatch(page, /setQuantity\(/);
   assert.doesNotMatch(page, /removeItem\(/);
