@@ -362,6 +362,13 @@ export function OrderTracker({ token }: { token: string }) {
     && ["pending", "unpaid"].includes(order.payment_status);
   const paymentNeedsAction = onlinePayment && ["pending", "unpaid", "failed", "expired"].includes(order.payment_status);
   const canCancelUnpaid = paymentNeedsAction && !isStopped && order.status === "pending";
+  // An online order is only confirmed once payment has actually been confirmed.
+  const awaitingOnlinePayment = paymentNeedsAction && !isStopped;
+  const trackingStatusText = awaitingOnlinePayment
+    ? (paymentSyncPending
+        ? (language === "fr" ? "Vérification du paiement" : "Verifying payment")
+        : (language === "fr" ? "Commande non payée" : "Order not paid"))
+    : statusLabel(order.status, language, order.order_type);
   const invoice = order.invoices?.find((doc) => doc.document_type === "invoice");
 const creditNote = order.invoices?.find((doc) => doc.document_type === "credit_note");
 
@@ -387,7 +394,7 @@ const canReorder =
           : (language === "fr" ? "Suivi de votre commande" : "Track your order");
 
   return <section className="tracking-page"><div className="tracking-card">
-    <div className="tracking-head"><div><p className="eyebrow">ICHIGO ICHIE</p><h1>{title}</h1><p>{language === "fr" ? "Commande" : "Order"} <strong>{order.order_number}</strong></p></div><div className={`tracking-status ${order.status}`}>{statusLabel(order.status, language, order.order_type)}</div></div>
+    <div className="tracking-head"><div><p className="eyebrow">ICHIGO ICHIE</p><h1>{title}</h1><p>{language === "fr" ? "Commande" : "Order"} <strong>{order.order_number}</strong></p></div><div className={`tracking-status ${awaitingOnlinePayment ? "cancelled" : order.status}`}>{trackingStatusText}</div></div>
 
     {order.order_type === "pickup" &&
       order.status === "ready" &&
@@ -470,7 +477,7 @@ const canReorder =
       <EmbeddedStripePayment clientSecret={retryPaymentSession.clientSecret} total={retryPaymentSession.total} language={language} orderNumber={retryPaymentSession.orderNumber} returnUrl={retryPaymentSession.trackingUrl ? `${retryPaymentSession.trackingUrl}?payment=success` : null} />
     </div>}
 
-    {!isStopped && <div className="tracking-timeline">
+    {!isStopped && !awaitingOnlinePayment && <div className="tracking-timeline">
       {steps.map((step, index) => <div key={step} className={`tracking-step ${index <= currentIndex ? "done" : ""} ${index === currentIndex ? "current" : ""}`}>
         <span>{index < currentIndex ? "✓" : index + 1}</span>
         <strong>{statusLabel(step, language, order.order_type)}</strong>
