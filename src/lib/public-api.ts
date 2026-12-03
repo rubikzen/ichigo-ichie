@@ -59,11 +59,17 @@ export async function readJsonBody<T>(request: Request, maxBytes = 64_000): Prom
   }
   if (!raw.trim()) throw new PublicApiError("Corps de requête vide.", 400, "EMPTY_BODY");
 
+  let parsed: unknown;
   try {
-    return JSON.parse(raw) as T;
+    parsed = JSON.parse(raw);
   } catch {
     throw new PublicApiError("JSON invalide.", 400, "INVALID_JSON");
   }
+  // Public API handlers expect an object; null and primitives must not cause 500s.
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new PublicApiError("Objet JSON requis.", 400, "INVALID_JSON_OBJECT");
+  }
+  return parsed as T;
 }
 
 type RateLimitOptions = {
