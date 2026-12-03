@@ -46,7 +46,7 @@ test("product JSON-LD exposes Product offers availability and breadcrumbs", () =
 
 test("dedicated product page reuses ProductCard instead of duplicating purchase logic", () => {
   assert.match(content, /import \{ ProductCard \} from "@\/components\/ProductCard"/);
-  assert.match(content, /<ProductCard product=\{product\} \/>/);
+  assert.match(content, /<ProductCard product=\{product\} purchaseOnly \/>/);
   assert.doesNotMatch(content, /addItem\(/);
   assert.doesNotMatch(content, /RestockNotify/);
   assert.match(content, /data-product-page-v431/);
