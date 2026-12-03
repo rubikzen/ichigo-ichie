@@ -320,3 +320,25 @@ test("expired payment creates a new session for the existing order only", async 
   await expect.poll(() => retryCalled).toBe(true);
   expect(getCreateOrderCalls()).toBe(0);
 });
+
+
+test("expired online order is not labelled confirmed and cannot show fulfilment progress", async ({ page }) => {
+  await mockOrderPaymentStatus(page, "expired");
+  await page.goto(`/commande/${token}`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/^(commande non payée|order not paid)$/i)).toBeVisible();
+  await expect(page.getByText(/^(commande confirmée|order confirmed)$/i)).toHaveCount(0);
+  await expect(page.locator(".tracking-timeline")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /créer une nouvelle session|create new payment session/i })).toBeVisible();
+});
+
+test("paid online order shows confirmation and no pay or cancel actions", async ({ page }) => {
+  await page.route(`**/api/orders/${token}`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json",
+      body: JSON.stringify({ ...pendingOrder, payment_status: "paid" }) });
+  });
+  await page.goto(`/commande/${token}`, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/^(paiement confirmé|payment confirmed)$/i)).toBeVisible();
+  await expect(page.locator(".tracking-status")).toHaveText(/commande confirmée|order confirmed/i);
+  await expect(page.locator(".tracking-timeline")).toBeVisible();
+  await expect(page.getByRole("button", { name: /payer maintenant|pay now|créer une nouvelle session|create new payment session|réessayer le paiement|retry payment|annuler la commande|cancel order/i })).toHaveCount(0);
+});
