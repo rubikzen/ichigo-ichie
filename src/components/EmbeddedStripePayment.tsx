@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { loadStripe } from "@stripe/stripe-js";
 import {
   CheckoutElementsProvider,
@@ -52,6 +52,8 @@ function formatMoney(amount: number, language: "fr" | "en") {
 function PaymentContents({ total, language, orderNumber, paymentDeadline, returnUrl }: Omit<EmbeddedStripePaymentProps, "clientSecret">) {
   const checkoutState = useCheckoutElements();
   const [submitting, setSubmitting] = useState(false);
+  // React state is rendered asynchronously; both buttons need an immediate lock.
+  const confirmationInFlight = useRef(false);
   const [paymentError, setPaymentError] = useState("");
   const [expressVisible, setExpressVisible] = useState(false);
   const [secondsRemaining, setSecondsRemaining] = useState<number | null>(null);
@@ -85,6 +87,8 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
 
   async function confirmStandardPayment() {
     if (submitting || deadlinePassed()) return;
+    if (confirmationInFlight.current) return;
+    confirmationInFlight.current = true;
     setSubmitting(true);
     setPaymentError("");
     markPaymentConfirmationStarted(orderNumber);
@@ -93,6 +97,7 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
       if (result.type === "error") {
         clearPaymentConfirmationMarker(orderNumber);
         setPaymentError(result.error.message || (language === "fr" ? "Le paiement n’a pas pu être confirmé." : "The payment could not be confirmed."));
+        confirmationInFlight.current = false;
         setSubmitting(false);
       }
       // On success Stripe completes the flow and follows the return_url of the
@@ -100,12 +105,15 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
     } catch (error) {
       clearPaymentConfirmationMarker(orderNumber);
       setPaymentError(error instanceof Error ? error.message : (language === "fr" ? "Erreur de paiement." : "Payment error."));
+      confirmationInFlight.current = false;
       setSubmitting(false);
     }
   }
 
   async function confirmExpressPayment(event: any) {
     if (submitting || deadlinePassed()) return;
+    if (confirmationInFlight.current) return;
+    confirmationInFlight.current = true;
     setSubmitting(true);
     setPaymentError("");
     markPaymentConfirmationStarted(orderNumber);
@@ -116,11 +124,13 @@ function PaymentContents({ total, language, orderNumber, paymentDeadline, return
       if (result.type === "error") {
         clearPaymentConfirmationMarker(orderNumber);
         setPaymentError(result.error.message || (language === "fr" ? "Le paiement express n’a pas pu être confirmé." : "Express payment could not be confirmed."));
+        confirmationInFlight.current = false;
         setSubmitting(false);
       }
     } catch (error) {
       clearPaymentConfirmationMarker(orderNumber);
       setPaymentError(error instanceof Error ? error.message : (language === "fr" ? "Erreur de paiement express." : "Express payment error."));
+      confirmationInFlight.current = false;
       setSubmitting(false);
     }
   }

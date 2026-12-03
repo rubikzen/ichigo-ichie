@@ -7,11 +7,17 @@ import Image from "next/image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useCart } from "@/components/CartProvider";
-import EmbeddedStripePayment from "@/components/EmbeddedStripePayment";
+import dynamic from "next/dynamic";
 import { normalizeLegacyProductLabel } from "@/lib/product-label";
 import { trackConversion } from "@/lib/conversion-analytics";
 import { formatParisPickupDateTime } from "@/lib/pickup-time";
 import { isHistoricalExpiredOrder, EXPIRED_ORDER_RECOVERY_MAX_AGE_MS } from "@/lib/order-recovery-window";
+
+// Paid-order tracking does not need the embedded Stripe library.
+const EmbeddedStripePayment = dynamic(() => import("@/components/EmbeddedStripePayment"), {
+  ssr: false,
+  loading: () => <div className="embedded-payment-loading-v242" role="status" aria-busy="true">…</div>,
+});
 
 type PublicOrder = {
   id: string;

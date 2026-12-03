@@ -72,5 +72,18 @@ await check("orders reject non-JSON", async () => {
   expect(response.status === 415, `attendu 415, reçu ${response.status}`);
 });
 
+// Observational HTTP metrics, not browser Core Web Vitals or Lighthouse scores.
+await check("public route response baseline", async () => {
+  for (const path of ["/", "/boutique", "/panier", "/checkout"]) {
+    const started = performance.now();
+    const response = await fetch(base + path, { signal: AbortSignal.timeout(15000) });
+    const headersMs = Math.round(performance.now() - started);
+    const html = await response.text();
+    const totalMs = Math.round(performance.now() - started);
+    expect(response.ok, path + ": HTTP " + response.status);
+    console.log(JSON.stringify({ metric: "http-baseline", path, headersMs, totalMs, decodedHtmlBytes: Buffer.byteLength(html, "utf8") }));
+  }
+});
+
 console.log(`\nSmoke: ${failures ? `${failures} échec(s)` : "PASS"}`);
 process.exitCode = failures ? 1 : 0;
