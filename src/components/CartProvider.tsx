@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { CartItem } from "@/lib/types";
+import { clearCheckoutAttempt } from "@/lib/checkout-attempt";
 
 type CartContextValue = {
   items: CartItem[];
@@ -53,6 +54,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   // Stable reference: consumers can safely use `clear` in an effect dependency.
   // Returning the current array when already empty also avoids a needless render.
   const clear = useCallback(() => {
+    clearCheckoutAttempt();
     setItems((current) => current.length ? [] : current);
   }, []);
 
