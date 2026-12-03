@@ -11,7 +11,7 @@ import EmbeddedStripePayment from "@/components/EmbeddedStripePayment";
 import { normalizeLegacyProductLabel } from "@/lib/product-label";
 import { trackConversion } from "@/lib/conversion-analytics";
 import { formatParisPickupDateTime } from "@/lib/pickup-time";
-import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
+import { isHistoricalExpiredOrder, EXPIRED_ORDER_RECOVERY_MAX_AGE_MS } from "@/lib/order-recovery-window";
 
 type PublicOrder = {
   id: string;
@@ -482,7 +482,7 @@ const canReorder = !historicalExpired && (
     {error && <p className="form-error">{error}</p>}
     {historicalExpired && !paymentSyncPending && <Link className="button primary" href="/#boutique" onClick={clear}>{language === "fr" ? "Recommencer mes achats" : "Start shopping again"}</Link>}
     {retryPaymentSession && !paymentPaid && !isStopped && !historicalExpired && <div id="tracking-payment-v242" className="tracking-embedded-payment-v242">
-      <EmbeddedStripePayment clientSecret={retryPaymentSession.clientSecret} total={retryPaymentSession.total} language={language} orderNumber={retryPaymentSession.orderNumber} returnUrl={retryPaymentSession.trackingUrl ? `${retryPaymentSession.trackingUrl}?payment=success` : null} />
+      <EmbeddedStripePayment clientSecret={retryPaymentSession.clientSecret} total={retryPaymentSession.total} language={language} orderNumber={retryPaymentSession.orderNumber} paymentDeadline={new Date(Date.parse(order.created_at) + EXPIRED_ORDER_RECOVERY_MAX_AGE_MS).toISOString()} returnUrl={retryPaymentSession.trackingUrl ? `${retryPaymentSession.trackingUrl}?payment=success` : null} />
     </div>}
 
     {!isStopped && !awaitingOnlinePayment && <div className="tracking-timeline">
