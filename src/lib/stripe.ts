@@ -103,10 +103,12 @@ export async function createOrReuseStripeCheckout(
   // not create duplicate sessions. Older custom/hosted sessions are expired
   // and replaced with an Elements session compatible with React Stripe.js v6+.
   if (order.stripe_checkout_session_id) {
-    try {
-      const existing = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
+    // Fail closed: a network/DB failure does not prove the prior session is
+    // safe to replace. Keep its ID so the next retry can reconcile it.
+    const existing = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
 
-      if (existing.status === "complete" && existing.payment_status === "paid") {
+    if (existing.status === "complete") {
+      if (existing.payment_status === "paid") {
         await markStripeOrderPaid(supabase, existing);
         return {
           clientSecret: null,
@@ -115,39 +117,42 @@ export async function createOrReuseStripeCheckout(
           alreadyPaid: true,
         };
       }
+      throw new Error("Le résultat de la session de paiement doit être vérifié avant une nouvelle tentative.");
+    }
 
-      const currentMethods = existing.payment_method_types ?? [];
-      const leanPaymentMethods =
-        currentMethods.includes("card") &&
-        currentMethods.every((method) => method === "card" || method === "link");
+    const currentMethods = existing.payment_method_types ?? [];
+    const leanPaymentMethods =
+      currentMethods.includes("card") &&
+      currentMethods.every((method) => method === "card" || method === "link");
 
-      if (existing.status === "open" && existing.ui_mode === "elements" && existing.client_secret && leanPaymentMethods) {
-        await supabase.from("orders").update({
-          payment_method: "online",
-          payment_status: "pending",
-          payment_expires_at: existing.expires_at ? new Date(existing.expires_at * 1000).toISOString() : null,
-        }).eq("id", order.id);
+    if (existing.status === "open" && existing.ui_mode === "elements" && existing.client_secret && leanPaymentMethods) {
+      const { data: reusedOrder, error: reuseError } = await supabase.from("orders").update({
+        payment_method: "online",
+        payment_status: "pending",
+        payment_expires_at: existing.expires_at ? new Date(existing.expires_at * 1000).toISOString() : null,
+      }).eq("id", order.id)
+        .neq("status", "cancelled")
+        .neq("status", "refunded")
+        .eq("stripe_checkout_session_id", existing.id)
+        .in("payment_status", [...PAYMENT_UNPAID_SOURCE_STATES])
+        .select("id").maybeSingle();
+      if (reuseError) throw reuseError;
+      if (!reusedOrder) throw new Error("La commande a changé pendant le paiement. Actualisez et réessayez.");
 
-        return {
-          clientSecret: existing.client_secret,
-          sessionId: existing.id,
-          trackingUrl,
-          alreadyPaid: false,
-        };
-      }
+      return {
+        clientSecret: existing.client_secret,
+        sessionId: existing.id,
+        trackingUrl,
+        alreadyPaid: false,
+      };
+    }
 
-      // Replace legacy sessions and sessions created with Stripe's dynamic
-      // payment-method list. Ichigo Ichie deliberately keeps checkout focused
-      // on cards, Link and card-backed wallets (Apple Pay / Google Pay).
-      if (existing.status === "open") {
-        try {
-          await stripe.checkout.sessions.expire(existing.id);
-        } catch (expireError) {
-          console.warn("Could not expire superseded Stripe Checkout Session", expireError);
-        }
-      }
-    } catch (retrieveError) {
-      console.warn("Could not reuse Stripe Checkout Session", retrieveError);
+    // Replace legacy sessions only after Stripe confirms expiration.
+    if (existing.status === "open") {
+      const expired = await stripe.checkout.sessions.expire(existing.id);
+      if (expired.status !== "expired") throw new Error("La session précédente n’a pas expiré.");
+    } else if (existing.status !== "expired") {
+      throw new Error("Le statut de la session précédente est indéterminé.");
     }
   }
 
