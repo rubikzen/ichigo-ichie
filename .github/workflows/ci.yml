@@ -52,6 +52,14 @@ jobs:
       - name: Browser tests on current commit
         run: npm run e2e:local
 
+      - name: Install Playwright WebKit
+        run: npx playwright install --with-deps webkit
+
+      - name: Mobile Safari engine smoke
+        env:
+          E2E_WEBKIT: "1"
+        run: npm run e2e:local -- --project=webkit-mobile tests/e2e/mobile-smoke.spec.ts tests/e2e/public-smoke.spec.ts tests/e2e/product-page-v431.spec.ts tests/e2e/order-payment-actions.spec.ts tests/e2e/mobile-privacy.spec.ts
+
       - name: Production API smoke
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npm run smoke
