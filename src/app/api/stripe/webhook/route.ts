@@ -8,7 +8,7 @@ import { PAYMENT_PENDING_SOURCE_STATES } from "@/lib/stripe-order-transitions";
 
 export const runtime = "nodejs";
 
-async function syncRefund(supabase: NonNullable<ReturnType<typeof createServiceSupabase>>, refund: Stripe.Refund) {
+async function syncRefund(supabase: NonNullable<ReturnType<typeof createServiceSupabase>>, refund: Stripe.Refund, livemode: boolean) {
   const orderId = refund.metadata?.order_id;
   if (!orderId) return;
   const { data: order, error } = await supabase.from("orders")
@@ -20,7 +20,7 @@ async function syncRefund(supabase: NonNullable<ReturnType<typeof createServiceS
   const intentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
   if (refund.metadata?.order_number !== order.order_number ||
       !order.stripe_payment_intent_id || intentId !== order.stripe_payment_intent_id ||
-      refund.livemode !== (order.environment === "live") ||
+      livemode !== (order.environment === "live") ||
       !["live", "test"].includes(order.environment) ||
       refund.currency !== "eur" || refund.amount !== Math.round(Number(order.total) * 100)) {
     // This application only issues full refunds. Partial or mismatched
@@ -107,7 +107,7 @@ export async function POST(request: Request) {
       const notifiedRefund = event.data.object as Stripe.Refund;
       // Events can be delivered out of sequence. Read the current refund state.
       const currentRefund = await stripe.refunds.retrieve(notifiedRefund.id);
-      await syncRefund(supabase, currentRefund);
+      await syncRefund(supabase, currentRefund, event.livemode);
     }
   } catch (error) {
     console.error("Stripe webhook processing error", error);
