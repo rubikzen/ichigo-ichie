@@ -445,7 +445,9 @@ const canReorder = !historicalExpired && (
               ? "Vous revenez du paiement sécurisé. Nous vérifions la confirmation Stripe ; ne relancez pas le paiement pendant quelques secondes."
               : "You have returned from secure payment. We are checking Stripe confirmation; please do not retry payment for a few seconds.")
           : historicalExpired
-            ? (language === "fr" ? "Le délai de 30 minutes est écoulé. Retournez à la boutique et ajoutez de nouveau les produits à votre panier." : "The 30-minute window has ended. Return to the shop and add your products to your cart again.")
+            ? (["pending", "unpaid"].includes(order.payment_status) && !isStopped
+              ? (language === "fr" ? "Le délai de 30 minutes est écoulé. Nous vérifions le dernier état du paiement." : "The 30-minute window has ended. We are checking the final payment status.")
+              : (language === "fr" ? "Le délai de 30 minutes est écoulé. Retournez à la boutique et ajoutez de nouveau les produits à votre panier." : "The 30-minute window has ended. Return to the shop and add your products to your cart again."))
             : paymentDescription(order, language, paymentReturn)}</small>
       </div>
       {paymentNeedsAction && !paymentSyncPending && !isStopped && !retryPaymentSession && !historicalExpired && (
@@ -480,7 +482,7 @@ const canReorder = !historicalExpired && (
       )}
     </div>
     {error && <p className="form-error">{error}</p>}
-    {historicalExpired && !paymentSyncPending && <Link className="button primary" href="/#boutique" onClick={clear}>{language === "fr" ? "Recommencer mes achats" : "Start shopping again"}</Link>}
+    {historicalExpired && !paymentSyncPending && (isStopped || ["expired", "failed"].includes(order.payment_status)) && <Link className="button primary" href="/#boutique" onClick={clear}>{language === "fr" ? "Recommencer mes achats" : "Start shopping again"}</Link>}
     {retryPaymentSession && !paymentPaid && !isStopped && !historicalExpired && <div id="tracking-payment-v242" className="tracking-embedded-payment-v242">
       <EmbeddedStripePayment clientSecret={retryPaymentSession.clientSecret} total={retryPaymentSession.total} language={language} orderNumber={retryPaymentSession.orderNumber} paymentDeadline={new Date(Date.parse(order.created_at) + EXPIRED_ORDER_RECOVERY_MAX_AGE_MS).toISOString()} returnUrl={retryPaymentSession.trackingUrl ? `${retryPaymentSession.trackingUrl}?payment=success` : null} />
     </div>}
