@@ -481,8 +481,9 @@ export async function POST(request: Request) {
           paymentComplete: session.alreadyPaid,
         });
       } catch (stripeError) {
-        await supabase.rpc("release_shop_order_stock", { p_order_id: order.id });
-        await supabase.from("orders").delete().eq("id", order.id);
+        // Stripe may have accepted creation or payment while our connection failed.
+        // Keep the order and reservations recoverable instead of deleting its
+        // reference and risking an orphaned payment or a duplicated purchase.
         throw stripeError;
       }
     }
