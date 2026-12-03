@@ -6,10 +6,12 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/lighthouse.yml'
+      - 'scripts/audit-public-browser.mjs'
   push:
     branches: [main]
     paths:
       - '.github/workflows/lighthouse.yml'
+      - 'scripts/audit-public-browser.mjs'
 
 permissions:
   contents: read
@@ -19,18 +21,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+      - name: Install browser diagnostic dependencies
+        run: npm ci
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Diagnose production hydration (read only)
+        run: node scripts/audit-public-browser.mjs
       - name: Audit public production routes (mobile lab)
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: |
           mkdir -p lighthouse-reports
           google-chrome --version
-          for route in accueil boutique panier checkout; do
+          for route in accueil accueil-2 accueil-3 boutique panier checkout; do
             path="/$route"
-            if [ "$route" = accueil ]; then path="/"; fi
+            if [[ "$route" == accueil* ]]; then path="/"; fi
             npx --yes lighthouse@13.6.0 "https://www.ichigoichiematcha.fr$path" \
               --chrome-flags="--headless --no-sandbox" \
               --no-enable-error-reporting \
@@ -45,6 +55,11 @@ jobs:
             const scores = Object.fromEntries(Object.entries(r.categories).map(([k,v]) => [k, v.score === null ? null : Math.round(v.score*100)]));
             const metric = key => r.audits[key]?.numericValue ?? null;
             console.log(JSON.stringify({metric:'lighthouse-mobile', page:file.replace('.json',''), scores, lcpMs:metric('largest-contentful-paint'), fcpMs:metric('first-contentful-paint'), cls:metric('cumulative-layout-shift'), tbtMs:metric('total-blocking-time')}));
+          }
+          const home = readdirSync('lighthouse-reports').filter(f => /^accueil(?:-\d+)?\.json$/.test(f)).map(f => JSON.parse(readFileSync('lighthouse-reports/' + f, 'utf8')));
+          if (home.length === 3) {
+            const median = values => values.sort((a,b) => a-b)[1];
+            console.log(JSON.stringify({metric:'lighthouse-home-median',samples:home.length,performance:median(home.map(r=>Math.round(r.categories.performance.score*100))),lcpMs:median(home.map(r=>r.audits['largest-contentful-paint'].numericValue)),tbtMs:median(home.map(r=>r.audits['total-blocking-time'].numericValue))}));
           }
           JS
       - uses: actions/upload-artifact@v4
