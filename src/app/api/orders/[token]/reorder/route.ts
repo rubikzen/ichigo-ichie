@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceSupabase } from "@/lib/supabase/admin";
 import { composeProductVariantName } from "@/lib/product-label";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 import {
   consumeRateLimit,
   tooManyRequests,
@@ -147,6 +148,8 @@ export async function POST(
           order_number,
           status,
           payment_status,
+          payment_method,
+          created_at,
           promo_code,
           discount_amount,
           order_items(
@@ -172,6 +175,10 @@ export async function POST(
         },
         { status: 404, headers: { "Cache-Control": "no-store" } },
       );
+    }
+
+    if (isHistoricalExpiredOrder({ status: order.status, payment_status: order.payment_status, payment_method: order.payment_method, created_at: order.created_at })) {
+      return NextResponse.json({ error: "Le délai de 30 minutes est écoulé. Ajoutez de nouveau vos produits depuis la boutique.", code: "ORDER_ATTEMPT_CLOSED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
     }
 
     if (!terminalOrder(order)) {
