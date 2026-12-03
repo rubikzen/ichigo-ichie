@@ -271,7 +271,9 @@ export async function markStripeOrderPaid(supabase: SupabaseClient, session: Str
   const orderId = session.metadata?.order_id;
   if (!orderId) return;
 
-  const { data: current } = await supabase.from("orders").select("payment_status,stripe_checkout_session_id").eq("id", orderId).maybeSingle();
+  const { data: current, error: loadError } = await supabase.from("orders").select("payment_status,stripe_checkout_session_id").eq("id", orderId).maybeSingle();
+  // Propagate transient database errors so Stripe retries the paid webhook.
+  if (loadError) throw loadError;
   if (!current || ["refunded", "refund_pending"].includes(current.payment_status)) return;
 
   // If an older Checkout attempt succeeds after the customer already opened a
