@@ -348,7 +348,7 @@ test("historical expired checkout cannot offer recovery or auto retry", async ({
   let retryCalls = 0;
   await page.route(`**/api/orders/${token}`, (route) => route.fulfill({
     status: 200, contentType: "application/json",
-    body: JSON.stringify({ ...pendingOrder, payment_status: "expired", created_at: new Date(Date.now() - 8 * 86400000).toISOString() })
+    body: JSON.stringify({ ...pendingOrder, payment_status: "expired", created_at: new Date(Date.now() - 31 * 60_000).toISOString() })
   }));
   await page.route("**/api/stripe/retry", (route) => {
     retryCalls += 1;
