@@ -7,6 +7,7 @@ import { isHistoricalExpiredOrder, EXPIRED_ORDER_RECOVERY_MAX_AGE_MS } from "@/l
 import { PublicApiError } from "@/lib/public-api";
 import { claimStripeCheckoutAttempt } from "@/lib/stripe-checkout-attempt";
 import { getCommerceEnvironment } from "@/lib/runtime-environment";
+import { paymentEvidenceMismatch } from "@/lib/stripe-payment-evidence";
 
 let stripeClient: Stripe | null | undefined;
 
@@ -356,10 +357,22 @@ export async function markStripeOrderPaid(supabase: SupabaseClient, session: Str
   const orderId = session.metadata?.order_id;
   if (!orderId) return;
 
-  const { data: current, error: loadError } = await supabase.from("orders").select("payment_status,stripe_checkout_session_id").eq("id", orderId).maybeSingle();
+  const { data: current, error: loadError } = await supabase.from("orders").select("id,order_number,total,environment,payment_method,payment_status,stripe_checkout_session_id,stripe_payment_intent_id").eq("id", orderId).maybeSingle();
   // Propagate transient database errors so Stripe retries the paid webhook.
   if (loadError) throw loadError;
-  if (!current || ["refunded", "refund_pending"].includes(current.payment_status)) return;
+  if (!current || ["refunded", "refund_pending", "refund_failed"].includes(current.payment_status)) return;
+  const mismatch = paymentEvidenceMismatch(current, session);
+  if (mismatch) {
+    // Never issue an invoice or confirm a mismatched provider payment. Keep
+    // the webhook retryable and log the category without customer data.
+    console.error("Stripe payment evidence mismatch", { orderNumber: current.order_number, reason: mismatch });
+    throw new Error("Stripe payment requires reconciliation.");
+  }
+  const incomingIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (current.payment_status === "paid" && current.stripe_payment_intent_id && current.stripe_payment_intent_id !== incomingIntentId) {
+    console.error("Distinct Stripe payment on an already paid order", { orderNumber: current.order_number });
+    throw new Error("Possible duplicate payment requires reconciliation.");
+  }
 
   // If an older Checkout attempt succeeds after the customer already opened a
   // newer one, accept the successful payment and proactively expire the newer
@@ -387,7 +400,7 @@ export async function markStripeOrderPaid(supabase: SupabaseClient, session: Str
       stripe_checkout_session_id: session.id,
       stripe_payment_intent_id: paymentIntentId,
       payment_expires_at: null,
-    }).eq("id", orderId).neq("payment_status", "paid").neq("payment_status", "refunded").neq("payment_status", "refund_pending");
+    }).eq("id", orderId).neq("payment_status", "paid").neq("payment_status", "refunded").neq("payment_status", "refund_pending").neq("payment_status", "refund_failed");
     if (paidUpdateError) throw paidUpdateError;
   }
   // Keep downstream notifications/invoicing retryable under their own idempotency controls.
