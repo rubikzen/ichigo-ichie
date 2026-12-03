@@ -7,7 +7,7 @@ import { useLanguage } from "@/components/LanguageProvider";
 import { useSiteSettings } from "@/components/SiteSettingsProvider";
 import { checkoutFulfilmentModes } from "@/lib/checkout-fulfilment";
 import { checkoutAttemptFingerprint, readCheckoutAttempt, saveCheckoutAttempt, clearCheckoutAttempt, CHECKOUT_ATTEMPT_MAX_AGE_MS } from "@/lib/checkout-attempt";
-import EmbeddedStripePayment from "@/components/EmbeddedStripePayment";
+import dynamic from "next/dynamic";
 import type { CartItem } from "@/lib/types";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { normalizeLegacyProductLabel } from "@/lib/product-label";
@@ -20,6 +20,11 @@ import {
   ritualBundlePercentLabel,
   ritualBundleRateFromSetting,
 } from "@/lib/bundle";
+
+const EmbeddedStripePayment = dynamic(() => import("@/components/EmbeddedStripePayment"), {
+  ssr: false,
+  loading: () => <div className="embedded-payment-loading-v242" role="status" aria-busy="true">…</div>,
+});
 
 type OrderResult = {
   orderNumber: string;
@@ -109,6 +114,12 @@ function cartPayload(items: CartItem[]) {
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
+  // Keep Stripe ready for a real checkout, but do not fetch its scripts or
+  // initialize provider cookies when a visitor opens an empty checkout.
+  const hasCartItems = items.length > 0;
+  useEffect(() => {
+    if (hasCartItems) void import("@/components/EmbeddedStripePayment").catch(() => { /* The payment component can retry loading when mounted. */ });
+  }, [hasCartItems]);
   const { language } = useLanguage();
   const { settings } = useSiteSettings();
   const ritualBundleMode = ritualBundleModeFromSetting(
