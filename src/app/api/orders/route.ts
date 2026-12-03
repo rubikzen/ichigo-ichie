@@ -217,7 +217,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "Référence de commande incompatible.", code: "ORDER_REFERENCE_MISMATCH" }, { status: 409, headers: { "Cache-Control": "no-store" } });
       }
       if (existingOrder.status === "cancelled" || existingOrder.status === "refunded" || existingOrder.payment_status === "refunded") {
-        return NextResponse.json({ error: "Cette commande est clôturée. Confirmez à nouveau pour commencer une nouvelle commande.", code: "ORDER_ATTEMPT_CLOSED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
+        return NextResponse.json({ error: "Cette commande est clôturée. Retournez à la boutique et ajoutez de nouveau les produits.", code: "ORDER_ATTEMPT_CLOSED" }, { status: 409, headers: { "Cache-Control": "no-store" } });
       }
       if (!existingOrder.order_items?.length) {
         return NextResponse.json({ error: "Votre commande est en cours de création. Réessayez dans quelques instants.", code: "ORDER_ATTEMPT_IN_PROGRESS" }, { status: 409, headers: { "Cache-Control": "no-store" } });
@@ -248,6 +248,7 @@ export async function POST(request: Request) {
           discountAmount: Number(existingOrder.discount_amount || 0),
           checkoutSessionClientSecret: session.clientSecret,
           checkoutSessionId: session.sessionId,
+          paymentDeadline: session.paymentDeadline,
           trackingUrl: session.trackingUrl,
           paymentComplete: session.alreadyPaid,
           duplicate: true,
@@ -475,6 +476,7 @@ export async function POST(request: Request) {
           paymentStatus: session.alreadyPaid ? "paid" : "pending",
           checkoutSessionClientSecret: session.clientSecret,
           checkoutSessionId: session.sessionId,
+          paymentDeadline: session.paymentDeadline,
           trackingUrl: session.trackingUrl,
           paymentComplete: session.alreadyPaid,
         });

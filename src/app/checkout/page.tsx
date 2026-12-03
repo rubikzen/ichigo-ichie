@@ -153,6 +153,7 @@ export default function CheckoutPage() {
     publicToken?: string;
     total: number;
     trackingUrl?: string | null;
+    paymentDeadline?: string | null;
   } | null>(null);
   const [orderType, setOrderType] = useState<"pickup" | "shipping">(mustPickup || !shippingEnabled ? "pickup" : "shipping");
   const fulfilmentUnavailable = !canPickup && !canShip;
@@ -602,6 +603,7 @@ export default function CheckoutPage() {
           clearCheckoutAttempt();
           clientReferenceRef.current = null;
           attemptFingerprintRef.current = "";
+          clear();
         }
         setError(
           responseCode === "ORDER_PAYMENT_MINIMUM"
@@ -637,6 +639,7 @@ export default function CheckoutPage() {
           publicToken: data.publicToken ? String(data.publicToken) : undefined,
           total: Number(data.total ?? checkoutTotal),
           trackingUrl: data.trackingUrl ? String(data.trackingUrl) : null,
+          paymentDeadline: data.paymentDeadline ? String(data.paymentDeadline) : null,
         });
         setError("");
         setErrorCode("");
@@ -677,7 +680,7 @@ export default function CheckoutPage() {
     </div>
   </div></section>;
 
-  if (!items.length) return <section className="checkout-page"><div className="empty-state"><h1>{language === "fr" ? "Votre panier est vide" : "Your cart is empty"}</h1><Link className="button primary" href="/#boutique">Boutique</Link></div></section>;
+  if (!items.length) return <section className="checkout-page"><div className="empty-state"><h1>{language === "fr" ? "Votre panier est vide" : "Your cart is empty"}</h1>{errorCode === "ORDER_ATTEMPT_CLOSED" && <p>{language === "fr" ? "Le délai de paiement est écoulé. Ajoutez de nouveau vos produits depuis la boutique." : "The payment window has ended. Add your products again from the shop."}</p>}<Link className="button primary" href="/#boutique">Boutique</Link></div></section>;
 
   return <section className="checkout-page checkout-page-v460 checkout-page-v481" data-checkout-conversion-v481>
     <Link className="checkout-back-v460" href="/panier">← {language === "fr" ? "Retour au panier" : "Back to cart"}</Link>
@@ -851,6 +854,7 @@ export default function CheckoutPage() {
             total={paymentSession.total}
             language={language}
             orderNumber={paymentSession.orderNumber}
+            paymentDeadline={paymentSession.paymentDeadline}
             returnUrl={paymentSession.trackingUrl ? `${paymentSession.trackingUrl}?payment=success` : null}
           />
         </div>}

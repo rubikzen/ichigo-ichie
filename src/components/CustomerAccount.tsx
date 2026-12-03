@@ -7,6 +7,7 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ReorderOrderButton } from "@/components/ReorderOrderButton";
 import { composeProductVariantName, normalizeLegacyProductLabel } from "@/lib/product-label";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 
 type Profile = {
   first_name: string;
@@ -31,6 +32,7 @@ type CustomerOrder = {
   public_token: string | null;
   status: "pending" | "preparing" | "ready" | "completed" | "cancelled" | "refunded";
   payment_status: string;
+  payment_method?: string | null;
   order_type: "pickup" | "shipping";
   total: number;
   created_at: string;
@@ -103,7 +105,7 @@ export function CustomerAccount() {
       supabase.from("customer_profiles").select("first_name,last_name,phone").eq("id", authUser.id).maybeSingle(),
       supabase.from("customer_addresses").select("id,label,address1,address2,postal_code,city,country,is_default").eq("customer_id", authUser.id).order("is_default", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("orders")
-        .select("id,order_number,public_token,status,payment_status,order_type,total,created_at,shipping_method_name,tracking_number,tracking_url,invoices(id,document_type,document_number),order_items(id,product_name,quantity,line_total,variant_id,choices)")
+        .select("id,order_number,public_token,status,payment_status,payment_method,order_type,total,created_at,shipping_method_name,tracking_number,tracking_url,invoices(id,document_type,document_number),order_items(id,product_name,quantity,line_total,variant_id,choices)")
         .eq("customer_id", authUser.id)
         .is("archived_at", null)
         .order("created_at", { ascending: false }),
@@ -390,6 +392,7 @@ export function CustomerAccount() {
     return (
       Boolean(order.public_token) &&
       !["cancelled", "refunded"].includes(order.status) &&
+      !isHistoricalExpiredOrder(order) &&
       ["pending", "unpaid", "failed", "expired"].includes(order.payment_status)
     );
   }
@@ -398,6 +401,7 @@ export function CustomerAccount() {
     return (
       Boolean(order.public_token) &&
       !["cancelled", "refunded", "preparing", "ready", "completed"].includes(order.status) &&
+      !isHistoricalExpiredOrder(order) &&
       !["paid", "refunded", "refund_pending", "refund_failed"].includes(order.payment_status)
     );
   }
@@ -748,10 +752,10 @@ export function CustomerAccount() {
           const expanded = expandedOrderId === order.id;
           const previewItems = (order.order_items ?? []).slice(0, expanded ? undefined : 2);
           const paymentHint = customerPaymentRecoveryHint(order, language);
-          const paymentNeedsAttention = canRecoverPaymentStatus(order.payment_status);
-          const reorderAvailable =
+          const paymentNeedsAttention = canRecoverPaymentStatus(order.payment_status) && canPayOrder(order);
+          const reorderAvailable = !isHistoricalExpiredOrder(order) && (
             ["completed", "cancelled", "refunded"].includes(order.status) ||
-            order.payment_status === "refunded";
+            order.payment_status === "refunded");
           return <article
             key={order.id}
             className={`customer-order-card-v243 customer-order-card-v244 state-${visual} ${paymentNeedsAttention ? "needs-payment-v410" : ""}`}
@@ -852,7 +856,8 @@ function customerPaymentActionLabel(order: CustomerOrder, language: "fr" | "en")
 }
 
 function customerPaymentRecoveryHint(order: CustomerOrder, language: "fr" | "en") {
-  if (!canRecoverPaymentStatus(order.payment_status)) return "";
+  if (["cancelled", "refunded"].includes(order.status) || !canRecoverPaymentStatus(order.payment_status)) return "";
+  if (isHistoricalExpiredOrder(order)) return language === "fr" ? "Le délai de 30 minutes est écoulé. Ajoutez de nouveau vos produits depuis la boutique." : "The 30-minute window has ended. Add your products again from the shop.";
   if (order.payment_status === "failed") {
     return language === "fr"
       ? "Le paiement n’a pas abouti. Reprenez cette commande sans en créer une nouvelle."

@@ -342,3 +342,30 @@ test("paid online order shows confirmation and no pay or cancel actions", async 
   await expect(page.locator(".tracking-timeline")).toBeVisible();
   await expect(page.getByRole("button", { name: /payer maintenant|pay now|créer une nouvelle session|create new payment session|réessayer le paiement|retry payment|annuler la commande|cancel order/i })).toHaveCount(0);
 });
+
+
+test("historical expired checkout cannot offer recovery or auto retry", async ({ page }) => {
+  let retryCalls = 0;
+  await page.route(`**/api/orders/${token}`, (route) => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ...pendingOrder, payment_status: "expired", created_at: new Date(Date.now() - 31 * 60_000).toISOString() })
+  }));
+  await page.route("**/api/stripe/retry", (route) => {
+    retryCalls += 1;
+    return route.fulfill({status:409,contentType:"application/json",body:'{"error":"closed"}'});
+  });
+  await page.goto(`/commande/${token}?payment=retry`, {waitUntil:"domcontentloaded"});
+  await expect(page.locator(".tracking-status")).toHaveText(/commande expirée|order expired/i);
+  await expect(page.getByRole("button",{name:/créer une nouvelle session|create new payment session|annuler la commande|cancel order/i})).toHaveCount(0);
+  expect(retryCalls).toBe(0);
+});
+
+test("cancelled expired checkout cannot offer any payment action", async ({ page }) => {
+  await page.route(`**/api/orders/${token}`, (route) => route.fulfill({
+    status:200,contentType:"application/json",
+    body:JSON.stringify({...pendingOrder,status:"cancelled",payment_status:"expired"})
+  }));
+  await page.goto(`/commande/${token}`, {waitUntil:"domcontentloaded"});
+  await expect(page.getByRole("heading",{name:/commande annulée|order cancelled/i})).toBeVisible();
+  await expect(page.getByRole("button",{name:/créer une nouvelle session|create new payment session|annuler la commande|cancel order/i})).toHaveCount(0);
+});

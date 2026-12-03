@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createServiceSupabase } from "@/lib/supabase/admin";
 import { getStripeServer, markStripeOrderPaid, markStripeOrderUnpaid } from "@/lib/stripe";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 import { consumeRateLimit, publicApiErrorInfo, readJsonBody, tooManyRequests } from "@/lib/public-api";
 
 export const runtime = "nodejs";
@@ -50,7 +51,7 @@ export async function POST(request: Request) {
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select(
-        "id,order_number,status,payment_status,payment_method,stripe_checkout_session_id",
+        "id,order_number,status,payment_status,payment_method,stripe_checkout_session_id,created_at",
       )
       .eq("public_token", publicToken)
       .maybeSingle();
@@ -128,6 +129,13 @@ export async function POST(request: Request) {
         },
         { headers: { "Cache-Control": "no-store" } },
       );
+    }
+
+    if (session.status === "open" && session.id === order.stripe_checkout_session_id && isHistoricalExpiredOrder(order)) {
+      const expired = await stripe.checkout.sessions.expire(session.id);
+      if (expired.status !== "expired") throw new Error("La session précédente n’a pas expiré.");
+      await markStripeOrderUnpaid(supabase, expired, "expired");
+      return NextResponse.json({ ok: true, changed: true, paid: false, paymentStatus: "expired", sessionStatus: "expired" }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (
