@@ -626,7 +626,7 @@ export default function CheckoutPage() {
             currency: "EUR",
             order_type: data.orderType === "pickup" ? "pickup" : "shipping",
           },
-          { dedupeKey: `purchase:${orderNumber}`, persistent: true },
+          { dedupeKey: `purchase:${orderNumber}`, persistent: true, purchaseProof: typeof data.publicToken === "string" ? data.publicToken : undefined },
         );
         setResult(data);
         clear();
