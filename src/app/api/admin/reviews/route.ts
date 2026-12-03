@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { readJsonBody, publicApiErrorInfo } from "@/lib/public-api";
 
 export const runtime = "nodejs";
 
@@ -7,6 +8,13 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const STATUSES = new Set(["pending", "approved", "hidden"]);
+
+function reviewErrorStatus(error: unknown) {
+  const publicError = publicApiErrorInfo(error);
+  if (publicError) return publicError.status;
+  const status = (error as { status?: unknown } | null)?.status;
+  return status === 401 || status === 403 || status === 503 ? status : 500;
+}
 
 function clean(value: unknown, max: number) {
   return String(value ?? "")
@@ -91,7 +99,7 @@ export async function GET(request: Request) {
     console.error("Admin review lookup failed", error);
     return NextResponse.json(
       { error: "Impossible de charger les avis." },
-      { status: 500, headers: { "Cache-Control": "no-store" } },
+      { status: reviewErrorStatus(error), headers: { "Cache-Control": "no-store" } },
     );
   }
 }
@@ -99,10 +107,7 @@ export async function GET(request: Request) {
 export async function PATCH(request: Request) {
   try {
     const { supabase } = await requireAdmin(request);
-    const body = (await request.json().catch(() => ({}))) as Record<
-      string,
-      unknown
-    >;
+    const body = await readJsonBody<Record<string, unknown>>(request, 16000);
 
     const id = clean(body.id, 64);
     const status =
@@ -160,7 +165,7 @@ export async function PATCH(request: Request) {
     console.error("Admin review moderation failed", error);
     return NextResponse.json(
       { error: "Modification impossible." },
-      { status: 500, headers: { "Cache-Control": "no-store" } },
+      { status: reviewErrorStatus(error), headers: { "Cache-Control": "no-store" } },
     );
   }
 }
