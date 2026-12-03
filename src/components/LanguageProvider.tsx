@@ -21,7 +21,7 @@ function syncDocumentLanguage(language: Language) {
 
 function persistLanguage(language: Language) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem("ichigo-language", language);
+  try { window.localStorage.setItem("ichigo-language", language); } catch { /* Language still works without storage. */ }
   document.cookie = `ichigo-language=${language}; Path=/; Max-Age=31536000; SameSite=Lax`;
 }
 
@@ -32,7 +32,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      const saved = window.localStorage.getItem("ichigo-language");
+      let saved: string | null = null;
+      try { saved = window.localStorage.getItem("ichigo-language"); } catch { /* Private mode may block storage. */ }
       const initial: Language = saved === "en" ? "en" : "fr";
       setLanguageState(initial);
       syncDocumentLanguage(initial);
