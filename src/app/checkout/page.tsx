@@ -153,6 +153,7 @@ export default function CheckoutPage() {
     publicToken?: string;
     total: number;
     trackingUrl?: string | null;
+    paymentDeadline?: string | null;
   } | null>(null);
   const [orderType, setOrderType] = useState<"pickup" | "shipping">(mustPickup || !shippingEnabled ? "pickup" : "shipping");
   const fulfilmentUnavailable = !canPickup && !canShip;
@@ -638,6 +639,7 @@ export default function CheckoutPage() {
           publicToken: data.publicToken ? String(data.publicToken) : undefined,
           total: Number(data.total ?? checkoutTotal),
           trackingUrl: data.trackingUrl ? String(data.trackingUrl) : null,
+          paymentDeadline: data.paymentDeadline ? String(data.paymentDeadline) : null,
         });
         setError("");
         setErrorCode("");
@@ -852,6 +854,7 @@ export default function CheckoutPage() {
             total={paymentSession.total}
             language={language}
             orderNumber={paymentSession.orderNumber}
+            paymentDeadline={paymentSession.paymentDeadline}
             returnUrl={paymentSession.trackingUrl ? `${paymentSession.trackingUrl}?payment=success` : null}
           />
         </div>}
