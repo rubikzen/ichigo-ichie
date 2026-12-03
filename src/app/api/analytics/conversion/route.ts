@@ -90,10 +90,10 @@ export async function POST(request: Request) {
       event === "purchase" ? transactionRef(input.transaction_id) : undefined,
   };
 
-  console.info("[conversion:v463]", JSON.stringify(record));
+  // The verification proof is never logged or persisted.
 
   // Best-effort only: analytics persistence must never affect storefront commerce.
-  await persistConversionEvent(request, record);
+  await persistConversionEvent(request, record, { purchaseProof: cleanId(input.purchase_proof, 36) });
 
   return NextResponse.json(
     { ok: true },

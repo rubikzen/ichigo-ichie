@@ -37,7 +37,7 @@ test("V464 persistence stays server-only, rate-limited and best-effort", () => {
   assert.match(persistence, /process\.env\.VERCEL_ENV/);
   assert.match(persistence, /return false/);
   assert.doesNotMatch(publicRoute, /createServiceSupabase|supabase/i);
-  assert.match(publicRoute, /await persistConversionEvent\(request, record\)/);
+  assert.match(publicRoute, /await persistConversionEvent\(request, record, \{ purchaseProof:/);
 });
 
 test("V464 keeps server time authoritative and never stores raw order numbers", () => {

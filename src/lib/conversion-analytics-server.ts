@@ -1,5 +1,7 @@
 import { createServiceSupabase } from "@/lib/supabase/admin";
 import { consumeRateLimit } from "@/lib/public-api";
+import { createHash } from "node:crypto";
+import { getCommerceEnvironment } from "@/lib/runtime-environment";
 
 export type PersistedConversionEvent = {
   event: string;
@@ -20,6 +22,7 @@ export type PersistedConversionEvent = {
 export async function persistConversionEvent(
   request: Request,
   record: PersistedConversionEvent,
+  options: { purchaseProof?: string } = {},
 ) {
   const vercelEnvironment = process.env.VERCEL_ENV;
   if (
@@ -43,6 +46,20 @@ export async function persistConversionEvent(
     // Silent drop keeps telemetry abuse from affecting storefront behavior.
     if (!rateLimit.allowed) return false;
 
+    if (record.event === "purchase") {
+      const proof = options.purchaseProof || "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(proof)) return false;
+      const { data: order, error: orderError } = await client.from("orders")
+        .select("order_number,total,order_type,payment_status,status")
+        .eq("public_token", proof)
+        .eq("environment", getCommerceEnvironment())
+        .is("archived_at", null)
+        .maybeSingle();
+      if (orderError || !order || order.payment_status !== "paid" || ["cancelled", "refunded"].includes(order.status)) return false;
+      const ref = createHash("sha256").update(String(order.order_number)).digest("hex").slice(0, 20);
+      if (record.transaction_ref !== ref) return false;
+      record = { ...record, transaction_ref: ref, value: Number(order.total || 0), order_type: order.order_type === "pickup" ? "pickup" : "shipping", currency: "EUR" };
+    }
     const { error } = await client.from("conversion_events").insert(record);
     if (error) {
       console.warn("[conversion:v464] persistence unavailable", error.message);

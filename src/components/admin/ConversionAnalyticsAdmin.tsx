@@ -100,7 +100,7 @@ export function ConversionAnalyticsAdmin({
           <p className="eyebrow">CONVERSION</p>
           <h3>Parcours Boutique</h3>
           <p className="muted">
-            Données first-party sans identité client : vue → panier → checkout → achat.
+            Données first-party : événements de navigation et achats rapprochés des commandes payées. Les ratios sont indicatifs, pas un suivi individuel.
           </p>
         </div>
         <div className="conversion-analytics-actions-v464">
@@ -142,7 +142,7 @@ export function ConversionAnalyticsAdmin({
             <article><span>Achats</span><strong>{number(data.summary.purchases)}</strong></article>
             <article><span>Conversion vue → achat</span><strong>{percent(data.summary.viewToPurchaseRate)}</strong></article>
             <article><span>Checkout → achat</span><strong>{percent(data.summary.checkoutToPurchaseRate)}</strong></article>
-            <article><span>CA attribué</span><strong>{euro(data.summary.revenue)}</strong></article>
+            <article><span>CA attribué (hors remboursements)</span><strong>{euro(data.summary.revenue)}</strong></article>
           </div>
 
           <div className="conversion-funnel-v464">

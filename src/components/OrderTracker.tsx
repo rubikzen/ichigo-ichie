@@ -167,9 +167,9 @@ export function OrderTracker({ token }: { token: string }) {
         currency: "EUR",
         order_type: order.order_type,
       },
-      { dedupeKey: `purchase:${order.order_number}`, persistent: true },
+      { dedupeKey: `purchase:${order.order_number}`, persistent: true, purchaseProof: token },
     );
-  }, [paymentReturn, paymentConfirmed, order]);
+  }, [paymentReturn, paymentConfirmed, order, token]);
 
   useEffect(() => {
     if (!paymentReturnParamsReady) return;
