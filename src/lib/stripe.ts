@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { sendMerchantOrderNotification, sendOrderEmail, sendPickupStaffOrderNotification } from "@/lib/order-email";
 import { ensureInvoiceForOrder } from "@/lib/invoice";
 import { PAYMENT_UNPAID_SOURCE_STATES } from "@/lib/stripe-order-transitions";
-import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
+import { isHistoricalExpiredOrder, EXPIRED_ORDER_RECOVERY_MAX_AGE_MS } from "@/lib/order-recovery-window";
 import { PublicApiError } from "@/lib/public-api";
 
 let stripeClient: Stripe | null | undefined;
@@ -70,6 +70,7 @@ export async function createOrReuseStripeCheckout(
     .eq("id", orderId)
     .single();
   if (error || !order) throw error ?? new Error("Commande introuvable.");
+  const paymentDeadline = new Date(Date.parse(order.created_at) + EXPIRED_ORDER_RECOVERY_MAX_AGE_MS).toISOString();
 
   if (order.status === "cancelled" || order.status === "refunded" ||
       ["refunded", "refund_pending", "refund_failed"].includes(order.payment_status)) {
@@ -82,7 +83,7 @@ export async function createOrReuseStripeCheckout(
       const prior = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id);
       if (prior.payment_status === "paid") {
         await markStripeOrderPaid(supabase, prior);
-        return { clientSecret: null, sessionId: prior.id, trackingUrl: `${siteOrigin(requestOrigin)}/commande/${order.public_token}`, alreadyPaid: true };
+        return { clientSecret: null, sessionId: prior.id, trackingUrl: `${siteOrigin(requestOrigin)}/commande/${order.public_token}`, paymentDeadline, alreadyPaid: true };
       }
       if (prior.status === "complete") throw new PublicApiError("Vérification du paiement en cours.", 409, "PAYMENT_CONFIRMATION_PENDING");
       if (prior.status === "open") {
@@ -104,7 +105,7 @@ export async function createOrReuseStripeCheckout(
       clientSecret: null,
       sessionId: order.stripe_checkout_session_id ?? null,
       trackingUrl,
-      alreadyPaid: true,
+      paymentDeadline, alreadyPaid: true,
     };
   }
 
@@ -134,7 +135,7 @@ export async function createOrReuseStripeCheckout(
           clientSecret: null,
           sessionId: existing.id,
           trackingUrl,
-          alreadyPaid: true,
+          paymentDeadline, alreadyPaid: true,
         };
       }
       throw new Error("Le résultat de la session de paiement doit être vérifié avant une nouvelle tentative.");
@@ -163,7 +164,7 @@ export async function createOrReuseStripeCheckout(
         clientSecret: existing.client_secret,
         sessionId: existing.id,
         trackingUrl,
-        alreadyPaid: false,
+        paymentDeadline, alreadyPaid: false,
       };
     }
 
@@ -288,7 +289,7 @@ export async function createOrReuseStripeCheckout(
     clientSecret: session.client_secret,
     sessionId: session.id,
     trackingUrl,
-    alreadyPaid: false,
+    paymentDeadline, alreadyPaid: false,
   };
 }
 
