@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createServiceSupabase } from "@/lib/supabase/admin";
 import { getStripeServer, markStripeOrderPaid, markStripeOrderUnpaid } from "@/lib/stripe";
 import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
+import { getCommerceEnvironment } from "@/lib/runtime-environment";
 import { consumeRateLimit, publicApiErrorInfo, readJsonBody, tooManyRequests } from "@/lib/public-api";
 
 export const runtime = "nodejs";
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
         "id,order_number,status,payment_status,payment_method,stripe_checkout_session_id,created_at",
       )
       .eq("public_token", publicToken)
+      .eq("environment", getCommerceEnvironment())
       .maybeSingle();
 
     if (orderError) throw orderError;

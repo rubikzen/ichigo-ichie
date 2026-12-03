@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getStripeServer, markStripeOrderPaid } from "@/lib/stripe";
+import { hasUnattachedCheckoutAttempt } from "@/lib/stripe-attempt-snapshot";
 import { sendOrderEmail } from "@/lib/order-email";
 import { processRestockNotificationsForOrder } from "@/lib/restock-notifications";
 
@@ -34,7 +35,7 @@ export async function cancelUnpaidOrder(
   const { data: order, error } = await supabase
     .from("orders")
     .select(
-      "id,order_number,status,payment_status,payment_method,stripe_checkout_session_id,stock_reserved,promo_reserved",
+      "id,order_number,status,payment_status,payment_method,stripe_checkout_session_id,stripe_checkout_attempt_id,stripe_checkout_attempt_previous_session_id,stock_reserved,promo_reserved",
     )
     .eq("id", orderId)
     .maybeSingle();
@@ -57,6 +58,10 @@ export async function cancelUnpaidOrder(
     return blocked(
       "Cette commande est déjà en préparation et ne peut plus être annulée.",
     );
+  }
+
+  if (hasUnattachedCheckoutAttempt(order)) {
+    return blocked("Une tentative Stripe est en cours de vérification. Aucune réservation ne peut être libérée avant confirmation.", 409);
   }
 
   if (order.stripe_checkout_session_id) {
@@ -87,7 +92,10 @@ export async function cancelUnpaidOrder(
       }
 
       if (session.status === "open") {
-        await stripe.checkout.sessions.expire(session.id);
+        const expired = await stripe.checkout.sessions.expire(session.id);
+        if (expired.status !== "expired") return blocked("La session Stripe doit être vérifiée avant annulation.", 409);
+      } else if (session.status !== "expired") {
+        return blocked("La session Stripe doit être vérifiée avant annulation.", 409);
       }
     } catch (stripeError) {
       console.error(`${logPrefix} Stripe error`, stripeError);
@@ -103,7 +111,7 @@ export async function cancelUnpaidOrder(
     order.payment_method === "online" ? "expired" : order.payment_status;
 
   if (order.status !== "cancelled") {
-    const { data: cancelledOrder, error: cancelError } = await supabase
+    let cancellation = supabase
       .from("orders")
       .update({
         status: "cancelled",
@@ -112,8 +120,14 @@ export async function cancelUnpaidOrder(
       })
       .eq("id", order.id)
       .eq("status", "pending")
-      .in("payment_status", ["pending", "unpaid", "failed", "expired"])
-      .select("id,status,payment_status")
+      .in("payment_status", ["pending", "unpaid", "failed", "expired"]);
+    cancellation = order.stripe_checkout_attempt_id
+      ? cancellation.eq("stripe_checkout_attempt_id", order.stripe_checkout_attempt_id)
+      : cancellation.is("stripe_checkout_attempt_id", null);
+    cancellation = order.stripe_checkout_session_id
+      ? cancellation.eq("stripe_checkout_session_id", order.stripe_checkout_session_id)
+      : cancellation.is("stripe_checkout_session_id", null);
+    const { data: cancelledOrder, error: cancelError } = await cancellation.select("id,status,payment_status")
       .maybeSingle();
 
     if (cancelError) throw cancelError;
@@ -150,11 +164,14 @@ export async function cancelUnpaidOrder(
   const { data: latestReservationState, error: reservationStateError } =
     await supabase
       .from("orders")
-      .select("status,stock_reserved,promo_reserved,payment_status")
+      .select("status,stock_reserved,promo_reserved,payment_status,stripe_checkout_attempt_id,stripe_checkout_attempt_previous_session_id,stripe_checkout_session_id")
       .eq("id", order.id)
       .single();
 
   if (reservationStateError) throw reservationStateError;
+  if (hasUnattachedCheckoutAttempt(latestReservationState)) {
+    return blocked("Une tentative Stripe doit être vérifiée avant de libérer les réservations.", 409);
+  }
 
   if (
     ["paid", "refunded", "refund_pending", "refund_failed"].includes(
