@@ -23,6 +23,7 @@ export type ConversionEventPayload = {
 type TrackOptions = {
   dedupeKey?: string;
   persistent?: boolean;
+  purchaseProof?: string;
 };
 
 const ENDPOINT = "/api/analytics/conversion";
@@ -93,7 +94,12 @@ export function trackConversion(
     new CustomEvent("ichigo:conversion", { detail: eventPayload }),
   );
 
-  const body = JSON.stringify(eventPayload);
+  // A tracking token is sent only to the first-party verification endpoint,
+  // never exposed in the public CustomEvent or retained in analytics storage.
+  const body = JSON.stringify({
+    ...eventPayload,
+    ...(event === "purchase" && options.purchaseProof ? { purchase_proof: options.purchaseProof } : {}),
+  });
 
   try {
     if (typeof navigator.sendBeacon === "function") {
