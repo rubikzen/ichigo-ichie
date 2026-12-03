@@ -11,6 +11,7 @@ import EmbeddedStripePayment from "@/components/EmbeddedStripePayment";
 import { normalizeLegacyProductLabel } from "@/lib/product-label";
 import { trackConversion } from "@/lib/conversion-analytics";
 import { formatParisPickupDateTime } from "@/lib/pickup-time";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 
 type PublicOrder = {
   id: string;
@@ -295,6 +296,7 @@ export function OrderTracker({ token }: { token: string }) {
       !autoRetryRequested ||
       autoRetryStarted.current ||
       !order ||
+      isHistoricalExpiredOrder(order) ||
       order.status === "cancelled" ||
       order.status === "refunded" ||
       !["pending", "unpaid", "failed", "expired"].includes(order.payment_status)
@@ -361,13 +363,16 @@ export function OrderTracker({ token }: { token: string }) {
     && !isStopped
     && ["pending", "unpaid"].includes(order.payment_status);
   const paymentNeedsAction = onlinePayment && ["pending", "unpaid", "failed", "expired"].includes(order.payment_status);
-  const canCancelUnpaid = paymentNeedsAction && !isStopped && order.status === "pending";
+  const historicalExpired = onlinePayment && isHistoricalExpiredOrder(order);
+  const canCancelUnpaid = paymentNeedsAction && !isStopped && order.status === "pending" && !historicalExpired;
   // An online order is only confirmed once payment has actually been confirmed.
   const awaitingOnlinePayment = paymentNeedsAction && !isStopped;
   const trackingStatusText = awaitingOnlinePayment
     ? (paymentSyncPending
         ? (language === "fr" ? "Vérification du paiement" : "Verifying payment")
-        : (language === "fr" ? "Commande non payée" : "Order not paid"))
+        : historicalExpired
+          ? (language === "fr" ? "Commande expirée" : "Order expired")
+          : (language === "fr" ? "Commande non payée" : "Order not paid"))
     : statusLabel(order.status, language, order.order_type);
   const invoice = order.invoices?.find((doc) => doc.document_type === "invoice");
 const creditNote = order.invoices?.find((doc) => doc.document_type === "credit_note");
@@ -439,9 +444,11 @@ const canReorder =
           ? (language === "fr"
               ? "Vous revenez du paiement sécurisé. Nous vérifions la confirmation Stripe ; ne relancez pas le paiement pendant quelques secondes."
               : "You have returned from secure payment. We are checking Stripe confirmation; please do not retry payment for a few seconds.")
-          : paymentDescription(order, language, paymentReturn)}</small>
+          : historicalExpired
+            ? (language === "fr" ? "Cette ancienne commande a expiré. Aucun nouveau paiement ne peut être lancé depuis cette page. Consultez la boutique pour commander aux conditions actuelles." : "This old order has expired. No new payment can be started from this page. Visit the shop to order under current conditions.")
+            : paymentDescription(order, language, paymentReturn)}</small>
       </div>
-      {paymentNeedsAction && !paymentSyncPending && !isStopped && !retryPaymentSession && (
+      {paymentNeedsAction && !paymentSyncPending && !isStopped && !retryPaymentSession && !historicalExpired && (
         <div className="payment-tracking-actions-v361">
           <button
             type="button"
@@ -473,7 +480,7 @@ const canReorder =
       )}
     </div>
     {error && <p className="form-error">{error}</p>}
-    {retryPaymentSession && !paymentPaid && !isStopped && <div id="tracking-payment-v242" className="tracking-embedded-payment-v242">
+    {retryPaymentSession && !paymentPaid && !isStopped && !historicalExpired && <div id="tracking-payment-v242" className="tracking-embedded-payment-v242">
       <EmbeddedStripePayment clientSecret={retryPaymentSession.clientSecret} total={retryPaymentSession.total} language={language} orderNumber={retryPaymentSession.orderNumber} returnUrl={retryPaymentSession.trackingUrl ? `${retryPaymentSession.trackingUrl}?payment=success` : null} />
     </div>}
 
