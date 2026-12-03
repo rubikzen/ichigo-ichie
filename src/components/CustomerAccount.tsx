@@ -7,6 +7,7 @@ import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { useLanguage } from "@/components/LanguageProvider";
 import { ReorderOrderButton } from "@/components/ReorderOrderButton";
 import { composeProductVariantName, normalizeLegacyProductLabel } from "@/lib/product-label";
+import { isHistoricalExpiredOrder } from "@/lib/order-recovery-window";
 
 type Profile = {
   first_name: string;
@@ -390,6 +391,7 @@ export function CustomerAccount() {
     return (
       Boolean(order.public_token) &&
       !["cancelled", "refunded"].includes(order.status) &&
+      !isHistoricalExpiredOrder(order) &&
       ["pending", "unpaid", "failed", "expired"].includes(order.payment_status)
     );
   }
@@ -398,6 +400,7 @@ export function CustomerAccount() {
     return (
       Boolean(order.public_token) &&
       !["cancelled", "refunded", "preparing", "ready", "completed"].includes(order.status) &&
+      !isHistoricalExpiredOrder(order) &&
       !["paid", "refunded", "refund_pending", "refund_failed"].includes(order.payment_status)
     );
   }
@@ -748,7 +751,7 @@ export function CustomerAccount() {
           const expanded = expandedOrderId === order.id;
           const previewItems = (order.order_items ?? []).slice(0, expanded ? undefined : 2);
           const paymentHint = customerPaymentRecoveryHint(order, language);
-          const paymentNeedsAttention = canRecoverPaymentStatus(order.payment_status);
+          const paymentNeedsAttention = canRecoverPaymentStatus(order.payment_status) && canPayOrder(order);
           const reorderAvailable =
             ["completed", "cancelled", "refunded"].includes(order.status) ||
             order.payment_status === "refunded";
@@ -852,7 +855,8 @@ function customerPaymentActionLabel(order: CustomerOrder, language: "fr" | "en")
 }
 
 function customerPaymentRecoveryHint(order: CustomerOrder, language: "fr" | "en") {
-  if (!canRecoverPaymentStatus(order.payment_status)) return "";
+  if (["cancelled", "refunded"].includes(order.status) || !canRecoverPaymentStatus(order.payment_status)) return "";
+  if (isHistoricalExpiredOrder(order)) return language === "fr" ? "Cette ancienne commande ne peut plus être payée." : "This old order can no longer be paid.";
   if (order.payment_status === "failed") {
     return language === "fr"
       ? "Le paiement n’a pas abouti. Reprenez cette commande sans en créer une nouvelle."
