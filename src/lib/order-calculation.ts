@@ -103,6 +103,19 @@ function resolveRitualBundleDiscount(
 export async function resolveCart(supabase: SupabaseClient, items: PayloadItem[]) {
   if (!Array.isArray(items) || !items.length || items.length > 30) throw new OrderValidationError("Panier invalide.");
 
+  // Validate nested input before accessing properties or issuing database queries.
+  for (const item of items) {
+    if (!item || typeof item !== "object" || Array.isArray(item) ||
+        typeof item.productId !== "string" || !item.productId.trim()) {
+      throw new OrderValidationError("Produit invalide.");
+    }
+    if (item.choices != null && (!Array.isArray(item.choices) ||
+        item.choices.some((choice) => !choice || typeof choice !== "object" ||
+          typeof choice.groupId !== "string" || typeof choice.valueId !== "string"))) {
+      throw new OrderValidationError("Option invalide.");
+    }
+  }
+
   const productIds = [...new Set(items.map((item) => String(item.productId || "")).filter(Boolean))];
   if (!productIds.length) throw new OrderValidationError("Produit invalide.");
   const choiceIds = [...new Set(items.flatMap((item) => item.choices?.map((choice) => choice.valueId) ?? []))];
