@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { readJsonBody } from "@/lib/public-api";
 import { ensureCreditNoteForOrder, ensureInvoiceForOrder, sendInvoiceDocumentEmail } from "@/lib/invoice";
 
 export const runtime = "nodejs";
@@ -12,8 +13,8 @@ export async function POST(request: Request, context: { params: Promise<{ orderI
     const { orderId } = await context.params;
     if (!UUID_RE.test(orderId)) return NextResponse.json({ error: "Commande invalide." }, { status: 400 });
     const { supabase } = await requireAdmin(request);
-    const body = await request.json().catch(() => ({})) as Record<string, unknown>;
-    const action = String(body.action || "issue");
+    const body = await readJsonBody<Record<string, unknown>>(request, 4096);
+    const action = typeof body.action === "string" ? body.action : "";
     if (!ACTIONS.has(action)) return NextResponse.json({ error: "Action facture invalide." }, { status: 400 });
     const { data: order, error: orderError } = await supabase.from("orders").select("id,order_number,public_token,customer_email,customer_first_name,payment_status,status").eq("id", orderId).single();
     if (orderError || !order) return NextResponse.json({ error: "Commande introuvable." }, { status: 404 });
