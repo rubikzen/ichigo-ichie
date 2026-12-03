@@ -602,6 +602,7 @@ export default function CheckoutPage() {
           clearCheckoutAttempt();
           clientReferenceRef.current = null;
           attemptFingerprintRef.current = "";
+          clear();
         }
         setError(
           responseCode === "ORDER_PAYMENT_MINIMUM"
