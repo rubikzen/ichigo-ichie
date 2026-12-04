@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isCanonicalCartUuid } from "@/lib/cart-identifier";
 import { composeProductVariantName } from "@/lib/product-label";
 import {
   RITUAL_BUNDLE_ID,
@@ -112,6 +113,14 @@ export async function resolveCart(supabase: SupabaseClient, items: PayloadItem[]
     if (item.choices != null && (!Array.isArray(item.choices) ||
         item.choices.some((choice) => !choice || typeof choice !== "object" ||
           typeof choice.groupId !== "string" || typeof choice.valueId !== "string"))) {
+      throw new OrderValidationError("Option invalide.");
+    }
+    // Reject malformed UUIDs before PostgreSQL receives the filters.
+    if (!isCanonicalCartUuid(item.productId)) throw new OrderValidationError("Produit invalide.");
+    if (item.variantId != null && item.variantId !== "" && !isCanonicalCartUuid(item.variantId)) {
+      throw new OrderValidationError("Format invalide.");
+    }
+    if (item.choices?.some((choice) => !isCanonicalCartUuid(choice.groupId) || !isCanonicalCartUuid(choice.valueId))) {
       throw new OrderValidationError("Option invalide.");
     }
   }
