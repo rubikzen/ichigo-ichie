@@ -66,7 +66,7 @@ test("V458 keeps all five mobile navigation destinations unchanged", () => {
 
 test("V458 keeps homepage CTA/content visible above fixed navigation", () => {
   assert.ok(home.includes('className="hero-actions hero-actions-v224"'));
-  assert.ok(home.includes('href="/#boutique"'));
+  assert.ok(home.includes('className="button primary" href="/boutique"'));
   assert.ok(home.includes('href="/#menu"'));
   assert.ok(v458.includes(".hero-mobile-v260 .hero-actions-v224"));
   assert.equal(v458.includes("display: none"), false);
