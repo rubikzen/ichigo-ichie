@@ -119,11 +119,11 @@ export function ShopCollectionContent({
             <p>
               {currentCategory
                 ? fr
-                  ? `Découvrez les références actuellement disponibles dans la collection ${currentCategory.name_fr}. Les prix, formats, stocks et avis viennent du catalogue Boutique en temps réel.`
-                  : `Explore the products currently available in ${currentCategory.name_en || currentCategory.name_fr}. Prices, formats, stock and reviews come from the live Shop catalogue.`
+                  ? `Découvrez notre sélection : ${currentCategory.name_fr}.`
+                  : `Discover our selection: ${currentCategory.name_en || currentCategory.name_fr}.`
                 : fr
-                  ? "Matcha japonais et accessoires sélectionnés pour différents usages, de l’usucha au latte. Les produits affichés ici utilisent exactement les mêmes données de prix, format et stock que le reste de la Boutique."
-                  : "Japanese matcha and accessories selected for different uses, from usucha to latte. Products shown here use the same live price, format and stock data as the rest of the Shop."}
+                  ? "Matchas japonais et accessoires choisis pour vos rituels, de l’usucha au latte."
+                  : "Japanese matcha and accessories selected for your rituals, from usucha to latte."}
             </p>
           </div>
           <div className="shop-collection-hero-links-v473">

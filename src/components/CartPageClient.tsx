@@ -181,7 +181,7 @@ export function CartPageClient({ products }: { products: Product[] }) {
       <h2>{cms("cart_empty_title_fr", "cart_empty_title_en", "Votre panier est vide", "Your cart is empty")}</h2>
       <p>{cms("cart_empty_text_fr", "cart_empty_text_en", "Ajoutez un matcha, un accessoire ou un coffret depuis la Boutique.", "Add matcha, accessories or a gift set from the Shop.")}</p>
       <div className="cart-empty-actions-v216">
-        <Link className="button primary" href="/#boutique">{language === "fr" ? "Voir la boutique" : "View shop"}</Link>
+        <Link className="button primary" href="/boutique">{language === "fr" ? "Voir la boutique" : "View shop"}</Link>
       </div>
     </div> : <div className="cart-layout cart-layout-v216 cart-layout-v481">
       <div className="cart-main-v216">

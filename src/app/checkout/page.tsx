@@ -410,6 +410,13 @@ export default function CheckoutPage() {
     Math.round((subtotal - discountAmount) * 100) / 100,
   );
   const checkoutTotal = Math.round((discountedSubtotal + shippingFee) * 100) / 100;
+  const shippingPricePending = orderType === "shipping" && (quoteLoading || !selectedShipping);
+  const displayedTotalLabel = shippingPricePending ? (language === "fr" ? "Hors livraison" : "Excl. shipping") : "Total";
+  const checkoutIntro = canShip && canPickup
+    ? cms("checkout_intro_fr", "checkout_intro_en", "Livraison en France métropolitaine ou retrait gratuit à Nice.", "Delivery in metropolitan France or free pickup in Nice.")
+    : canShip ? (language === "fr" ? "Livraison suivie en France métropolitaine." : "Tracked delivery across metropolitan France.")
+    : canPickup ? (language === "fr" ? "Retrait gratuit à notre boutique de Nice." : "Free pickup at our Nice shop.")
+    : (language === "fr" ? "Aucun mode de réception disponible pour le moment." : "No fulfilment method is available at the moment.");
   const freeShippingGap = orderType === "shipping" && selectedShipping?.freeThreshold && !selectedShipping.free
     ? Math.max(0, Math.round((selectedShipping.freeThreshold - subtotal) * 100) / 100)
     : 0;
@@ -695,7 +702,7 @@ export default function CheckoutPage() {
 
   return <section className="checkout-page checkout-page-v460 checkout-page-v481" data-checkout-conversion-v481>
     <Link className="checkout-back-v460" href="/panier">← {language === "fr" ? "Retour au panier" : "Back to cart"}</Link>
-    <div className="page-heading checkout-heading-v481"><p className="eyebrow">{cms("checkout_eyebrow_fr", "checkout_eyebrow_en", "ICHIGO ICHIE", "ICHIGO ICHIE")}</p><h1>{cms("checkout_title_fr", "checkout_title_en", "Finaliser la commande", "Complete order")}</h1><p>{cms("checkout_intro_fr", "checkout_intro_en", "Livraison en France métropolitaine ou retrait gratuit à Nice.", "Delivery in metropolitan France or free pickup in Nice.")}</p></div>
+    <div className="page-heading checkout-heading-v481"><p className="eyebrow">{cms("checkout_eyebrow_fr", "checkout_eyebrow_en", "ICHIGO ICHIE", "ICHIGO ICHIE")}</p><h1>{cms("checkout_title_fr", "checkout_title_en", "Finaliser la commande", "Complete order")}</h1><p>{checkoutIntro}</p></div>
     <div className="checkout-trust-strip-v460 checkout-trust-strip-v481" aria-label={language === "fr" ? "Commande sécurisée" : "Secure order"}>
       <span><b aria-hidden="true">✓</b><small>{language === "fr" ? "Paiement" : "Payment"}</small><strong>Stripe</strong></span>
       {shippingEnabled && <span><b aria-hidden="true">✓</b><small>{language === "fr" ? "Livraison" : "Delivery"}</small><strong>{language === "fr" ? "Suivie" : "Tracked"}</strong></span>}
@@ -703,7 +710,7 @@ export default function CheckoutPage() {
     </div>
     <div className="checkout-mobile-overview-v481" aria-label={language === "fr" ? "Résumé rapide de la commande" : "Quick order summary"}>
       <div>
-        <small>{language === "fr" ? "Total" : "Total"}</small>
+        <small>{displayedTotalLabel}</small>
         <strong>{money.format(checkoutTotal)}</strong>
       </div>
       <span>
@@ -841,11 +848,11 @@ export default function CheckoutPage() {
 
         {!paymentSession ? <>
           {checkoutBlocker && <p id="checkout-blocker-v405" className="checkout-blocker-v405" role="status" aria-live="polite"><span aria-hidden="true">→</span>{checkoutBlocker}</p>}
-          <button className="button primary full checkout-submit checkout-submit-v481" disabled={submitDisabled || modeSubmitBlocked} aria-describedby={checkoutBlocker ? "checkout-blocker-v405 checkout-disclaimer-v405" : "checkout-disclaimer-v405"}>{loading ? (language === "fr" ? "Préparation du paiement…" : "Preparing payment…") : `${language === "fr" ? "Continuer vers le paiement" : "Continue to payment"} · ${money.format(checkoutTotal)}`}</button>
+          <button className="button primary full checkout-submit checkout-submit-v481" disabled={submitDisabled || modeSubmitBlocked} aria-describedby={checkoutBlocker ? "checkout-blocker-v405 checkout-disclaimer-v405" : "checkout-disclaimer-v405"}>{loading ? (language === "fr" ? "Préparation du paiement…" : "Preparing payment…") : `${language === "fr" ? "Continuer vers le paiement" : "Continue to payment"}${shippingPricePending ? "" : ` · ${money.format(checkoutTotal)}`}`}</button>
           <p id="checkout-disclaimer-v405" className="checkout-disclaimer">{language === "fr" ? "Aucun débit à cette étape. Le formulaire Stripe sécurisé s’ouvrira juste ici." : "No charge at this step. The secure Stripe payment form will open here."}</p>
 
           <div className={`mobile-checkout-paybar-v236 ${checkoutBlocker ? "has-blocker-v405" : ""} mobile-checkout-paybar-v481`} aria-label={language === "fr" ? "Paiement" : "Payment"}>
-            <div><small>Total</small><strong>{money.format(checkoutTotal)}</strong></div>
+            <div><small>{displayedTotalLabel}</small><strong>{money.format(checkoutTotal)}</strong></div>
             <button type="submit" className="button primary" disabled={submitDisabled || modeSubmitBlocked} aria-describedby={checkoutBlocker ? "mobile-checkout-blocker-v405" : undefined}>
               {loading
   ? "…"
@@ -881,7 +888,7 @@ export default function CheckoutPage() {
         </div>
         <button type="button" className="mobile-summary-toggle-v236" onClick={() => setSummaryExpanded((value) => !value)} aria-expanded={summaryExpanded}>
           <span>{items.reduce((sum, item) => sum + item.quantity, 0)} {language === "fr" ? "article(s)" : "item(s)"}</span>
-          <strong>{money.format(checkoutTotal)}</strong>
+          <strong>{money.format(checkoutTotal)}{shippingPricePending && <small className="checkout-estimate-v515"> {displayedTotalLabel}</small>}</strong>
           <b aria-hidden="true">{summaryExpanded ? "−" : "+"}</b>
         </button>
         <div className={`checkout-summary-products-v236 ${summaryExpanded ? "is-open" : ""}`}>
@@ -905,8 +912,8 @@ export default function CheckoutPage() {
             </div>
           )}
           {appliedPromo && configuredBundleDiscountAmount <= 0 && <div className="checkout-line promo-summary-line-v234"><span><strong>{language === "fr" ? "Réduction" : "Discount"}</strong><small>{appliedPromo.code}</small></span><strong>− {money.format(discountAmount)}</strong></div>}
-          {orderType === "shipping" && <div className="checkout-line shipping-total-line"><span><strong>{language === "fr" ? "Livraison" : "Shipping"}</strong>{selectedShipping && <small>{language === "fr" ? selectedShipping.nameFr : selectedShipping.nameEn}</small>}</span><strong>{quoteLoading ? "…" : selectedShipping?.free ? (language === "fr" ? "Offerte" : "Free") : money.format(shippingFee)}</strong></div>}
-          <div className="checkout-total"><span>Total</span><strong>{money.format(checkoutTotal)}</strong></div>
+          {orderType === "shipping" && <div className="checkout-line shipping-total-line"><span><strong>{language === "fr" ? "Livraison" : "Shipping"}</strong>{selectedShipping && <small>{language === "fr" ? selectedShipping.nameFr : selectedShipping.nameEn}</small>}</span><strong>{quoteLoading ? "…" : !selectedShipping ? (language === "fr" ? "À calculer" : "To be calculated") : selectedShipping.free ? (language === "fr" ? "Offerte" : "Free") : money.format(shippingFee)}</strong></div>}
+          <div className="checkout-total"><span>{displayedTotalLabel}</span><strong>{money.format(checkoutTotal)}</strong></div>
         </div>
         {orderType === "shipping" && freeShippingGap > 0 && selectedShipping?.freeThreshold && <div className="smart-free-shipping-v235">
           <div><span>{language === "fr" ? "Livraison offerte" : "Free shipping"}</span><strong>{language === "fr" ? `Encore ${money.format(freeShippingGap)}` : `${money.format(freeShippingGap)} to go`}</strong></div>
