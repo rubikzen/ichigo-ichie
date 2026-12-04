@@ -57,7 +57,7 @@ test("V480.1 preserves normal Stripe reconciliation throttling and order polling
   assert.match(tracker, /stripeSyncLastAttempt/);
   assert.match(tracker, /15_000/);
   assert.match(tracker, /window\.setInterval\(load, orderRefreshIntervalMs\)/);
-  assert.match(tracker, /if \(await reconcileStripeIfNeeded\(data\)\)/);
+  assert.match(tracker, /if \(await reconcileStripeIfNeeded\(data, controller\.signal\)\)/);
 });
 
 test("V480.1 stops homepage mobile cards from stretching internal whitespace", () => {
