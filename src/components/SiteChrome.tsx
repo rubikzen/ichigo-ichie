@@ -27,7 +27,9 @@ export function SiteChrome({
       <SeasonalDecor />
       <SiteHeader />
       <MatchaExploreNav />
-      {pathname === "/" || pathname === "/boutique" || pathname.startsWith("/boutique/") ? children : <main>{children}</main>}
+      {/* Public routes own their landmark in server pages/layouts. Do not
+          choose a wrapper from usePathname during server/client hydration. */}
+      {children}
       <SiteFooter />
     </>
   );

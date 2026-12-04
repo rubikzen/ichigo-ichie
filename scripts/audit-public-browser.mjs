@@ -93,6 +93,11 @@ try {
       try {
         const response = await page.goto(base + route, { waitUntil:"load", timeout:60000 });
         if (!response?.ok()) throw Error(route + " HTTP " + response?.status());
+        const rawHtml = await response.text();
+        const serverLandmarks = await page.evaluate(html => {
+          const doc = new DOMParser().parseFromString(html,"text/html");
+          return {ssrMainCount:doc.querySelectorAll("main").length,ssrNestedMain:doc.querySelectorAll("main main").length};
+        }, rawHtml);
         await page.waitForTimeout(2500);
         const layout = await page.evaluate(() => ({
           mainCount:document.querySelectorAll("main").length,
@@ -101,7 +106,7 @@ try {
           horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),
           replacedSections:window.__ichigoRemovedSections ?? {},
         }));
-        console.log(JSON.stringify({metric:"production-browser-audit",mode,route,http:response.status(),hydrationError:hydrationErrors.size>0,hydrationDetails:[...hydrationDetails.values()],stripeHosts:[...stripeResources].sort(),...layout}));
+        console.log(JSON.stringify({metric:"production-browser-audit",mode,route,http:response.status(),hydrationError:hydrationErrors.size>0,hydrationDetails:[...hydrationDetails.values()],stripeHosts:[...stripeResources].sort(),...serverLandmarks,...layout}));
       } finally { await context.close(); }
     }
   }
