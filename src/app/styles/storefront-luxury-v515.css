@@ -82,3 +82,6 @@ html[data-seasonal-theme="christmas"] body:has(.premium-home-v224) .seasonal-tre
   .site-footer-v226 .footer-column-v226 > strong { font-size:.72rem; }
   .site-footer-v226 .footer-bottom-v226 { display:flex; flex-wrap:wrap; gap:6px 14px; }
 }
+
+/* Status text follows fulfilment availability, not the product category alone. */
+.product-page-service-v480 .fulfilment-unavailable-copy-v516,.cart-method-chip-v216.fulfilment-unavailable-copy-v516 { color:#8b303d; background:#f9e9e9; }

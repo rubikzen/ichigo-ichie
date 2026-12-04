@@ -7,6 +7,8 @@ import type { Product } from "@/lib/types";
 import { ProductCard } from "@/components/ProductCard";
 import { SafeImage } from "@/components/SafeImage";
 import { useLanguage } from "@/components/LanguageProvider";
+import { useSiteSettings } from "@/components/SiteSettingsProvider";
+import { storefrontFulfilmentLabel } from "@/lib/checkout-fulfilment";
 import { sanitizeStorefrontProductText } from "@/lib/product-content";
 import { trackConversion } from "@/lib/conversion-analytics";
 import { ProductGuideLinks } from "@/components/ProductGuideLinks";
@@ -18,6 +20,8 @@ export function ProductPageContent({
   product: Product;
 }) {
   const { language } = useLanguage();
+  const { settings } = useSiteSettings();
+  const fulfilment = storefrontFulfilmentLabel(settings, product.pickup_only, language);
   const [imageIndex, setImageIndex] = useState(0);
 
   useEffect(() => {
@@ -262,15 +266,9 @@ export function ProductPageContent({
                     ? "Paiement sécurisé"
                     : "Secure payment"}
                 </span>
-                <span>
-                  <b aria-hidden="true">✓</b>
-                  {product.pickup_only
-                    ? language === "fr"
-                      ? "Retrait à Nice"
-                      : "Pickup in Nice"
-                    : language === "fr"
-                      ? "Livraison France métropolitaine"
-                      : "Delivery across metropolitan France"}
+                <span className={fulfilment.available ? undefined : "fulfilment-unavailable-copy-v516"}>
+                  <b aria-hidden="true">{fulfilment.available ? "✓" : "!"}</b>
+                  {fulfilment.label}
                 </span>
               </div>
             </section>

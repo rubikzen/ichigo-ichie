@@ -8,6 +8,7 @@ import { useLanguage } from "./LanguageProvider";
 import { useSiteSettings } from "./SiteSettingsProvider";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { settingEnabled } from "@/lib/settings";
+import { storefrontAnnouncement } from "@/lib/checkout-fulfilment";
 
 function CartLinkStatus({
   label,
@@ -72,7 +73,7 @@ export function SiteHeader() {
       )}
       {settingEnabled(settings.announcement_visible) && (
         <div className="announcement">
-          {t("announcement_fr", "announcement_en")}
+          {storefrontAnnouncement(settings, language)}
         </div>
       )}
 
