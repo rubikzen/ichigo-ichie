@@ -10,7 +10,9 @@ const nav = readFileSync(resolve(root, "src/components/MobileBottomNav.tsx"), "u
 
 test("cart hydration defers localStorage state synchronization outside the effect body", () => {
   assert.match(cart, /queueMicrotask\(\(\) => \{/);
-  assert.match(cart, /if \(raw\) setItems\(JSON\.parse\(raw\)\)/);
+  assert.match(cart, /const restored = parsePersistedCart\(raw\)/);
+  assert.match(cart, /if \(restored\.length\) setItems\(restored\)/);
+  assert.match(cart, /try \{ window\.localStorage\.setItem/);
   assert.match(cart, /setHydrated\(true\)/);
   assert.match(cart, /cancelled = true/);
 });
