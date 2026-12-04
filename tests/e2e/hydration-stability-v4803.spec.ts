@@ -75,9 +75,10 @@ test("V480.3 fresh FR storefront hydrates cleanly across home, shop and product"
   const raw = await response!.text();
   const serverLandmarks = await page.evaluate(html => {
     const doc = new DOMParser().parseFromString(html, "text/html");
-    return { count:doc.querySelectorAll("main").length, nested:doc.querySelectorAll("main main").length };
+    return { count:doc.querySelectorAll("main").length, nested:doc.querySelectorAll("main main").length, explore:doc.querySelectorAll(".matcha-explore-nav-v472").length };
   }, raw);
-  expect(serverLandmarks).toEqual({count:1,nested:0});
+  expect(serverLandmarks).toEqual({count:1,nested:0,explore:1});
+  await expect(page.locator(".matcha-explore-nav-v472")).toHaveCount(1);
   await expect(page.locator("header.site-header-v261")).toBeVisible();
   await guard.settle();
   await expect(page.locator("main")).toHaveCount(1);
@@ -175,11 +176,14 @@ test("public route landmarks match on the server and client", async ({ page }) =
     const response = await page.goto(route);
     expect(response?.ok(), route).toBeTruthy();
     const raw = await response!.text();
-    const serverCount = await page.evaluate(html => {
+    const serverCounts = await page.evaluate(html => {
       const doc = new DOMParser().parseFromString(html, "text/html");
-      return doc.querySelectorAll("main").length;
+      return {main:doc.querySelectorAll("main").length,explore:doc.querySelectorAll(".matcha-explore-nav-v472").length};
     }, raw);
-    expect(serverCount, route + " SSR").toBe(1);
+    const shouldExplore = ["/boutique","/guides","/matcha-nice","/matcha-usucha"].includes(route);
+    expect(serverCounts, route + " SSR").toEqual({main:1,explore:shouldExplore?1:0});
     await expect(page.locator("main"), route + " hydrated").toHaveCount(1);
+    await expect(page.locator(".matcha-explore-nav-v472"), route + " rail").toHaveCount(shouldExplore?1:0);
+    if(shouldExplore) await expect(page.locator(".matcha-explore-nav-v472 a[aria-current=page]")).toHaveAttribute("href",route);
   }
 });

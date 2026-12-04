@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useSiteSettings } from "@/components/SiteSettingsProvider";
 import {
@@ -11,19 +10,10 @@ import {
   matchaIntentVisible,
 } from "@/lib/matcha-intent-index";
 
-const DISCOVERY_PREFIXES = ["/boutique", "/guides", "/matcha-"] as const;
-
-function shouldShow(pathname: string) {
-  if (pathname === "/") return true;
-  return DISCOVERY_PREFIXES.some(
-    (prefix) =>
-      pathname === prefix ||
-      pathname.startsWith(prefix === "/matcha-" ? prefix : `${prefix}/`),
-  );
-}
-
-export function MatchaExploreNav() {
-  const pathname = usePathname();
+// The server route owns whether this rail is rendered and which link is
+// active. Reading usePathname for the initial tree can disagree with the
+// prerendered homepage on a rewritten/cached URL.
+export function MatchaExploreNav({ activeHref }: { activeHref?: string }) {
   const { language } = useLanguage();
   const { settings } = useSiteSettings();
   const fr = language === "fr";
@@ -53,9 +43,7 @@ export function MatchaExploreNav() {
     });
 
     return () => window.cancelAnimationFrame(frame);
-  }, [language, pathname]);
-
-  if (!shouldShow(pathname)) return null;
+  }, [language, activeHref]);
 
   const links = [
     {
@@ -63,28 +51,28 @@ export function MatchaExploreNav() {
       label: fr
         ? settings.matcha_nav_shop_fr || "Boutique"
         : settings.matcha_nav_shop_en || "Shop",
-      active: pathname === "/boutique" || pathname.startsWith("/boutique/"),
+      active: activeHref === "/boutique",
     },
     {
       href: "/matcha-nice",
       label: fr
         ? settings.matcha_nav_nice_fr || "Nice"
         : settings.matcha_nav_nice_en || "Nice",
-      active: pathname === "/matcha-nice",
+      active: activeHref === "/matcha-nice",
     },
     {
       href: "/guides",
       label: fr
         ? settings.matcha_nav_guides_fr || "Guides"
         : settings.matcha_nav_guides_en || "Guides",
-      active: pathname === "/guides" || pathname.startsWith("/guides/"),
+      active: activeHref === "/guides",
     },
     ...MATCHA_INTENT_SUMMARIES.map((item) => {
       const configured = configureMatchaIntentSummary(item, settings);
       return {
         href: configured.href,
         label: fr ? configured.labelFr : configured.labelEn,
-        active: pathname === configured.href,
+        active: activeHref === configured.href,
         hidden: !matchaIntentVisible(item, settings),
       };
     }).filter((item) => !item.hidden),

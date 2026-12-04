@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SeasonalDecor } from "@/components/SeasonalDecor";
-import { MatchaExploreNav } from "@/components/MatchaExploreNav";
 
 export function SiteChrome({
   children,
@@ -26,7 +25,6 @@ export function SiteChrome({
     <>
       <SeasonalDecor />
       <SiteHeader />
-      <MatchaExploreNav />
       {/* Public routes own their landmark in server pages/layouts. Do not
           choose a wrapper from usePathname during server/client hydration. */}
       {children}

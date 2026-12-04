@@ -20,10 +20,14 @@ const intent = src("src/components/MatchaIntentLandingContent.tsx");
 const local = src("src/components/MatchaNiceLocalContent.tsx");
 const css = src("src/app/styles/globals-04.css");
 
-test("V472 mounts one shared discovery rail from public site chrome", () => {
-  assert.match(chrome, /import \{ MatchaExploreNav \}/);
-  assert.match(chrome, /<MatchaExploreNav \/>/);
-  assert.equal((chrome.match(/<MatchaExploreNav \/>/g) || []).length, 1);
+test("V472 mounts the shared discovery rail from deterministic server routes", () => {
+  assert.doesNotMatch(chrome, /<MatchaExploreNav/);
+  assert.match(src("src/app/page.tsx"), /<MatchaExploreNav \/>/);
+  for (const route of ["boutique","guides","matcha-nice","matcha-usucha","matcha-koicha","matcha-latte","matcha-ceremonie"]) {
+    const layout = src("src/app/"+route+"/layout.tsx");
+    assert.ok(layout.includes('<MatchaExploreNav activeHref="/'+route+'" />'));
+    assert.equal((layout.match(/<MatchaExploreNav /g)||[]).length,1);
+  }
 });
 
 test("V472 discovery rail exposes Nice guides and all four intent landings", () => {
@@ -34,12 +38,14 @@ test("V472 discovery rail exposes Nice guides and all four intent landings", () 
   assert.match(explore, /data-matcha-explore-nav-v472/);
 });
 
-test("V472 limits the global discovery rail to relevant discovery and catalog routes", () => {
-  assert.match(explore, /DISCOVERY_PREFIXES/);
-  assert.match(explore, /"\/boutique"/);
-  assert.match(explore, /"\/guides"/);
-  assert.match(explore, /"\/matcha-"/);
-  assert.match(explore, /if \(!shouldShow\(pathname\)\) return null/);
+test("V472 limits the rail to discovery routes without reading browser pathname", () => {
+  assert.doesNotMatch(explore, /import.*usePathname/);
+  assert.doesNotMatch(explore, /shouldShow\(/);
+  assert.match(explore, /activeHref === "\/boutique"/);
+  assert.match(explore, /activeHref === "\/guides"/);
+  for (const route of ["checkout","panier","compte","commande","retractation"]) {
+    assert.doesNotMatch(src("src/app/"+route+"/layout.tsx"), /<MatchaExploreNav/);
+  }
 });
 
 test("V472 adds a direct Guides entry to desktop navigation without duplicating the entire SEO cluster there", () => {

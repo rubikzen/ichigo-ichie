@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCachedCatalog } from "@/lib/catalog-server";
 import { compactMenuProductForHome, compactShopProductForHome } from "@/lib/home-catalog";
 import { HomePageContent } from "@/components/HomePageContent";
+import { MatchaExploreNav } from "@/components/MatchaExploreNav";
 import { getPublicSiteSettings } from "@/lib/settings-server";
 import { settingEnabled } from "@/lib/settings";
 import { prioritizeFeatured } from "@/lib/catalog-discovery";
@@ -33,12 +34,15 @@ export default async function Home() {
   const compactMenuProducts = menu.products.map(compactMenuProductForHome);
 
   return (
-    <HomePageContent
-      shopFeaturedIds={shopFeaturedIds}
-      menuCategories={menu.categories}
-      menuProducts={compactMenuProducts}
-      shopCategories={shop.categories}
-      shopProducts={compactShopProducts}
-    />
+    <>
+      <MatchaExploreNav />
+      <HomePageContent
+        shopFeaturedIds={shopFeaturedIds}
+        menuCategories={menu.categories}
+        menuProducts={compactMenuProducts}
+        shopCategories={shop.categories}
+        shopProducts={compactShopProducts}
+      />
+    </>
   );
 }
