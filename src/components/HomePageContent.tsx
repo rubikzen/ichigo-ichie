@@ -9,6 +9,7 @@ import { HomeFeatured } from "./HomeFeatured";
 import { UnifiedCatalogSections } from "./UnifiedCatalogSections";
 import { ReviewSummaryProvider } from "./ReviewSummaryProvider";
 import { settingEnabled } from "@/lib/settings";
+import { checkoutFulfilmentModes } from "@/lib/checkout-fulfilment";
 import { ContactSection } from "./ContactSection";
 import { SafeImage } from "./SafeImage";
 import { MatchaGuidesTeaser } from "./MatchaGuidesTeaser";
@@ -29,6 +30,7 @@ export function HomePageContent({
   const { language } = useLanguage();
   const { settings } = useSiteSettings();
   const menuVisible = settingEnabled(settings.menu_visible);
+  const { pickupEnabled, shippingEnabled } = checkoutFulfilmentModes(settings);
   const t = (fr: string, en: string) =>
     settings[language === "fr" ? fr : en] || settings[fr] || "";
   const shopProductsById = new Map(shopProducts.map((product) => [product.id, product]));
@@ -91,7 +93,7 @@ export function HomePageContent({
               <p className="hero-text">{t("home_intro_fr", "home_intro_en")}</p>
 
               <div className="hero-actions hero-actions-v224">
-                <Link className="button primary" href="/#boutique">
+                <Link className="button primary" href="/boutique">
                   {t("home_secondary_cta_fr", "home_secondary_cta_en") || mobile.cta}
                 </Link>
                 {menuVisible && <Link className="button ghost mobile-menu-cta-v260" href="/#menu">
@@ -168,7 +170,7 @@ export function HomePageContent({
                 <span aria-hidden="true">03</span>
                 <div>
                   <strong>{mobile.nice}</strong>
-                  <p>{mobile.niceText}</p>
+                  <p>{pickupEnabled && shippingEnabled ? mobile.niceText : shippingEnabled ? (language === "fr" ? "Livraison en France métropolitaine." : "Delivery across metropolitan France.") : pickupEnabled ? mobile.pickupText : (language === "fr" ? "Découvrez notre maison de matcha à Nice." : "Discover our matcha house in Nice.")}</p>
                 </div>
               </article>
             </div>
@@ -182,16 +184,16 @@ export function HomePageContent({
                 <strong>{mobile.secure}</strong>
                 <p>{mobile.secureText}</p>
               </article>
-              <article>
+              {shippingEnabled && <article>
                 <span aria-hidden="true">→</span>
                 <strong>{mobile.delivery}</strong>
                 <p>{mobile.deliveryText}</p>
-              </article>
-              <article>
+              </article>}
+              {pickupEnabled && <article>
                 <span aria-hidden="true">⌂</span>
                 <strong>{mobile.pickup}</strong>
                 <p>{mobile.pickupText}</p>
-              </article>
+              </article>}
             </div>
           </section>
         </section>

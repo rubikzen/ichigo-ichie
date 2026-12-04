@@ -53,6 +53,13 @@ export function ProductPageContent({
   const activeImage =
     gallery[Math.min(imageIndex, gallery.length - 1)] ||
     "/product-placeholder.svg";
+  // Match ProductCard's in-stock catalogue price. The purchase component
+  // remains the sole owner of selected variants and cart operations.
+  const activeFormats = product.variants.filter(variant => variant.active);
+  const availableFormats = activeFormats.filter(variant => variant.stock > 0);
+  const soldOut = activeFormats.length ? availableFormats.length === 0 : Number(product.stock) <= 0;
+  const previewPrice = availableFormats.length ? Math.min(...availableFormats.map(variant => variant.price)) : product.base_price;
+  const formattedPreviewPrice = new Intl.NumberFormat(language === "fr" ? "fr-FR" : "en-GB", { style:"currency", currency:"EUR" }).format(previewPrice);
   const foodInfo = product.food_info ?? {};
   const variantNetQuantities = [
     ...new Set(
@@ -118,6 +125,10 @@ export function ProductPageContent({
                 : "Ichigo Ichie selection")}
           </p>
           <h1>{name}</h1>
+          <div className="product-page-price-preview-v515">
+            <strong>{soldOut ? (language === "fr" ? "Épuisé" : "Sold out") : <>{activeFormats.length > 1 && (language === "fr" ? "Dès " : "From ")}{formattedPreviewPrice}</>}</strong>
+            {product.origin && <span>{product.origin}</span>}
+          </div>
           {description && (
             <p className="product-page-lead-v431 product-page-lead-v432">
               {description}
@@ -128,13 +139,11 @@ export function ProductPageContent({
             href="#product-purchase-v459"
           >
             <span>
-              {product.variants.filter((variant) => variant.active).length > 1
-                ? language === "fr"
-                  ? "Choisir mon format"
-                  : "Choose my format"
-                : language === "fr"
-                  ? "Acheter ce produit"
-                  : "Buy this product"}
+              {soldOut
+                ? (language === "fr" ? "Disponibilité" : "Availability")
+                : activeFormats.length > 1
+                  ? (language === "fr" ? "Choisir mon format" : "Choose my format")
+                  : (language === "fr" ? "Acheter ce produit" : "Buy this product")}
             </span>
             <span aria-hidden="true">↓</span>
           </a>
