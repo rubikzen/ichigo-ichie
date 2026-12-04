@@ -31,6 +31,30 @@ try {
         }
         return requestRoute.continue();
       });
+      // Observe replacement of public structural nodes from before React runs.
+      // No text, customer values, arbitrary attributes or full DOM are retained.
+      await context.addInitScript(() => {
+        const sections = [
+          ["hero", ".hero-v224"], ["featured", ".home-featured-v218"],
+          ["shop", "#boutique"], ["menu", "#menu"], ["ritual", ".ritual-bundle-v465"],
+          ["story", "#maison"], ["contact", "#contact"], ["main", "main"],
+        ];
+        const removed = Object.create(null);
+        window.__ichigoRemovedSections = removed;
+        const observer = new MutationObserver(records => {
+          for (const record of records) {
+            for (const node of record.removedNodes) {
+              if (node.nodeType !== Node.ELEMENT_NODE) continue;
+              for (const [name, selector] of sections) {
+                if (node.matches(selector) || node.querySelector(selector)) {
+                  removed[name] = Math.min(100, (removed[name] ?? 0) + 1);
+                }
+              }
+            }
+          }
+        });
+        observer.observe(document, { childList:true, subtree:true });
+      });
       const page = await context.newPage();
       const hydrationErrors = new Set();
       const hydrationDetails = new Map();
@@ -75,6 +99,7 @@ try {
           nestedMain:document.querySelectorAll("main main").length,
           productCards:document.querySelectorAll(".product-card").length,
           horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),
+          replacedSections:window.__ichigoRemovedSections ?? {},
         }));
         console.log(JSON.stringify({metric:"production-browser-audit",mode,route,http:response.status(),hydrationError:hydrationErrors.size>0,hydrationDetails:[...hydrationDetails.values()],stripeHosts:[...stripeResources].sort(),...layout}));
       } finally { await context.close(); }

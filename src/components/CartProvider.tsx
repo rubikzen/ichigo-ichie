@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { CartItem } from "@/lib/types";
 import { clearCheckoutAttempt } from "@/lib/checkout-attempt";
+import { parsePersistedCart } from "@/lib/persisted-cart";
 
 type CartContextValue = {
   items: CartItem[];
@@ -38,7 +39,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       if (cancelled) return;
       try {
         const raw = window.localStorage.getItem(STORAGE_KEY);
-        if (raw) setItems(JSON.parse(raw));
+        if (raw) {
+          const restored = parsePersistedCart(raw);
+          if (restored.length) setItems(restored);
+        }
       } catch {
         /* ignore invalid old cart */
       }
@@ -48,7 +52,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (hydrated) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+    if (!hydrated) return;
+    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); }
+    catch { /* In-memory cart remains usable when storage is blocked or full. */ }
   }, [items, hydrated]);
 
   // Stable reference: consumers can safely use `clear` in an effect dependency.

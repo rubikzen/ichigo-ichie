@@ -146,3 +146,17 @@ test("V480.3 persisted EN language and cart state do not disturb hydration", asy
   await guard.settle();
   guard.expectClean("persisted EN + cart homepage");
 });
+
+// Invalid browser storage should not crash the catalogue or discard good lines.
+test("corrupted persisted cart is ignored without breaking the storefront", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("ichigo-ichie-v2-cart", '{"items":null}');
+  });
+  const errors: string[] = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/boutique");
+  await expect(page.locator("main.shop-collection-page-v473")).toBeVisible();
+  await page.waitForTimeout(450);
+  expect(errors).toEqual([]);
+  await expect(page.locator(".product-card").first()).toBeVisible();
+});
