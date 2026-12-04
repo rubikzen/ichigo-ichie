@@ -70,7 +70,14 @@ test("V480.3 fresh FR storefront hydrates cleanly across home, shop and product"
 }) => {
   const guard = installHydrationGuard(page);
 
-  await page.goto("/");
+  const response = await page.goto("/");
+  // Inspect the server document, not just the repaired DOM after React runs.
+  const raw = await response!.text();
+  const serverLandmarks = await page.evaluate(html => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    return { count:doc.querySelectorAll("main").length, nested:doc.querySelectorAll("main main").length };
+  }, raw);
+  expect(serverLandmarks).toEqual({count:1,nested:0});
   await expect(page.locator("header.site-header-v261")).toBeVisible();
   await guard.settle();
   await expect(page.locator("main")).toHaveCount(1);
@@ -159,4 +166,20 @@ test("corrupted persisted cart is ignored without breaking the storefront", asyn
   await page.waitForTimeout(450);
   expect(errors).toEqual([]);
   await expect(page.locator(".product-card").first()).toBeVisible();
+});
+
+// These routes have static server layouts instead of a pathname-dependent
+// wrapper in SiteChrome. Check the pre-hydration and hydrated landmarks.
+test("public route landmarks match on the server and client", async ({ page }) => {
+  for (const route of ["/boutique", "/panier", "/checkout", "/compte", "/guides", "/retractation", "/cgv", "/matcha-nice", "/matcha-usucha"]) {
+    const response = await page.goto(route);
+    expect(response?.ok(), route).toBeTruthy();
+    const raw = await response!.text();
+    const serverCount = await page.evaluate(html => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return doc.querySelectorAll("main").length;
+    }, raw);
+    expect(serverCount, route + " SSR").toBe(1);
+    await expect(page.locator("main"), route + " hydrated").toHaveCount(1);
+  }
 });
