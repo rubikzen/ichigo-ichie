@@ -96,11 +96,12 @@ try {
         const rawHtml = await response.text();
         const serverLandmarks = await page.evaluate(html => {
           const doc = new DOMParser().parseFromString(html,"text/html");
-          return {ssrMainCount:doc.querySelectorAll("main").length,ssrNestedMain:doc.querySelectorAll("main main").length};
+          return {ssrMainCount:doc.querySelectorAll("main").length,ssrNestedMain:doc.querySelectorAll("main main").length,ssrExploreCount:doc.querySelectorAll(".matcha-explore-nav-v472").length};
         }, rawHtml);
         await page.waitForTimeout(2500);
         const layout = await page.evaluate(() => ({
           mainCount:document.querySelectorAll("main").length,
+          exploreCount:document.querySelectorAll(".matcha-explore-nav-v472").length,
           nestedMain:document.querySelectorAll("main main").length,
           productCards:document.querySelectorAll(".product-card").length,
           horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),

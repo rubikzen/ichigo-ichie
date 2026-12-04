@@ -58,7 +58,7 @@ jobs:
       - name: Mobile Safari engine smoke
         env:
           E2E_WEBKIT: "1"
-        run: npm run e2e:local -- --project=webkit-mobile tests/e2e/mobile-smoke.spec.ts tests/e2e/public-smoke.spec.ts tests/e2e/product-page-v431.spec.ts tests/e2e/order-payment-actions.spec.ts tests/e2e/mobile-privacy.spec.ts
+        run: npm run e2e:local -- --project=webkit-mobile tests/e2e/mobile-smoke.spec.ts tests/e2e/public-smoke.spec.ts tests/e2e/product-page-v431.spec.ts tests/e2e/order-payment-actions.spec.ts tests/e2e/mobile-privacy.spec.ts tests/e2e/hydration-stability-v4803.spec.ts
 
       - name: Production API smoke
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

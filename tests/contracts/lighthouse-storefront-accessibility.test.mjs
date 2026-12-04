@@ -14,10 +14,11 @@ test("product images size to two-column mobile cards and name includes visible l
 test("home landmark is not nested in another main",()=>{
  const chrome=src("src/components/SiteChrome.tsx");
  assert.doesNotMatch(chrome, /pathname === "\/"[\s\S]*?\? children : <main>/);
- assert.match(chrome, /<MatchaExploreNav \/>[\s\S]*?\{children\}[\s\S]*?<SiteFooter \/>/);
- for (const route of ["checkout","panier","compte","commande","guides","retractation"]) {
+ assert.match(chrome, /<SiteHeader \/>[\s\S]*?\{children\}[\s\S]*?<SiteFooter \/>/);
+ for (const route of ["checkout","panier","compte","commande","retractation"]) {
    assert.match(src("src/app/"+route+"/layout.tsx"), /return <main>\{children\}<\/main>/);
  }
+ assert.match(src("src/app/guides/layout.tsx"), /<main>\{children\}<\/main>/);
  assert.ok(src("tests/e2e/hydration-stability-v4803.spec.ts").includes('page.locator("main")).toHaveCount(1)'));
 });
 
