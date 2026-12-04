@@ -33,11 +33,26 @@ try {
       });
       const page = await context.newPage();
       const hydrationErrors = new Set();
+      const hydrationDetails = new Map();
       const stripeResources = new Set();
-      const inspect = message => {
-        if (signatures.test(String(message))) hydrationErrors.add("react-hydration");
+      // Capture only React's numeric code, mismatch category and hashed-looking
+      // JS chunk filenames. Do not log arbitrary error text, URLs or page content.
+      const inspect = (message, stack = "") => {
+        const value = String(message);
+        if (!signatures.test(value)) return;
+        hydrationErrors.add("react-hydration");
+        const code = value.match(/(?:Minified React error #|react\.dev\/errors\/)(\d+)/i)?.[1] ?? null;
+        let category = /server.rendered text/i.test(value) ? "text" : /server.rendered html/i.test(value) ? "html" : "unknown";
+        const args = value.match(/https:\/\/react\.dev\/errors\/\d+\?[^\s]+/)?.[0];
+        if (args) {
+          const first = new URL(args).searchParams.get("args[]");
+          if (first && /^(text|HTML)$/i.test(first.trim())) category = first.trim().toLowerCase();
+        }
+        const chunks = [...new Set(String(stack).match(/\b[a-zA-Z0-9_-]{8,80}\.js:\d+:\d+/g) ?? [])].slice(0, 8);
+        const detail = { code, category, chunks };
+        hydrationDetails.set(JSON.stringify(detail), detail);
       };
-      page.on("pageerror", error => inspect(error.message));
+      page.on("pageerror", error => inspect(error.message, error.stack));
       page.on("console", message => {
         if (["warning","error"].includes(message.type())) inspect(message.text());
       });
@@ -61,7 +76,7 @@ try {
           productCards:document.querySelectorAll(".product-card").length,
           horizontalOverflow:Math.max(0,document.documentElement.scrollWidth-document.documentElement.clientWidth),
         }));
-        console.log(JSON.stringify({metric:"production-browser-audit",mode,route,http:response.status(),hydrationError:hydrationErrors.size>0,stripeHosts:[...stripeResources].sort(),...layout}));
+        console.log(JSON.stringify({metric:"production-browser-audit",mode,route,http:response.status(),hydrationError:hydrationErrors.size>0,hydrationDetails:[...hydrationDetails.values()],stripeHosts:[...stripeResources].sort(),...layout}));
       } finally { await context.close(); }
     }
   }
