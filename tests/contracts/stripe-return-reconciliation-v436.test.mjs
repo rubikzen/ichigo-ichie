@@ -55,6 +55,6 @@ test("tracker actively reconciles pending payments while keeping normal polling"
   assert.match(tracker, /fetch\("\/api\/stripe\/sync"/);
   assert.match(tracker, /stripeSyncLastAttempt/);
   assert.match(tracker, /15_000/);
-  assert.match(tracker, /if \(await reconcileStripeIfNeeded\(data\)\)/);
+  assert.match(tracker, /if \(await reconcileStripeIfNeeded\(data, controller\.signal\)\)/);
   assert.match(e2e, /successful Stripe return reconciles its Checkout Session before staying pending/);
 });
