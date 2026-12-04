@@ -369,3 +369,29 @@ test("cancelled expired checkout cannot offer any payment action", async ({ page
   await expect(page.getByRole("heading",{name:/commande annulée|order cancelled/i})).toBeVisible();
   await expect(page.getByRole("button",{name:/créer une nouvelle session|create new payment session|annuler la commande|cancel order/i})).toHaveCount(0);
 });
+
+test("slow order refresh never starts overlapping requests", async ({ page }) => {
+  let requests = 0;
+  let releaseFirst!: () => void;
+  const firstResponse = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  await page.route(`**/api/orders/${token}`, async (route) => {
+    requests += 1;
+    if (requests === 1) await firstResponse;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...pendingOrder, payment_status: "paid" }),
+    });
+  });
+  try {
+    await page.goto(`/commande/${token}`, { waitUntil: "domcontentloaded" });
+    await expect.poll(() => requests).toBe(1);
+    // Cross the normal 5-second refresh interval while the first GET is blocked.
+    await page.waitForTimeout(5500);
+    expect(requests).toBe(1);
+  } finally {
+    releaseFirst();
+  }
+  await expect(page.getByText(/^(paiement confirmé|payment confirmed)$/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: /payer maintenant|pay now/i })).toHaveCount(0);
+});
