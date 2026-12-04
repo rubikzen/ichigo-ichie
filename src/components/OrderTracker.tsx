@@ -109,6 +109,8 @@ export function OrderTracker({ token }: { token: string }) {
   const autoRetryStarted = useRef(false);
   const cartClearedAfterPayment = useRef(false);
   const stripeSyncLastAttempt = useRef(0);
+  // A successful customer action invalidates snapshots requested before it.
+  const orderSnapshotRevision = useRef(0);
 
   const money = useMemo(() => new Intl.NumberFormat(language === "fr" ? "fr-FR" : "en-GB", { style: "currency", currency: "EUR" }), [language]);
 
@@ -181,17 +183,19 @@ export function OrderTracker({ token }: { token: string }) {
     if (!paymentReturnParamsReady) return;
 
     let active = true;
+    let inFlight: AbortController | null = null;
 
-    async function loadPublicOrder() {
+    async function loadPublicOrder(signal: AbortSignal) {
       const response = await fetch(`/api/orders/${encodeURIComponent(token)}`, {
         cache: "no-store",
+        signal,
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Order not found");
       return data;
     }
 
-    async function reconcileStripeIfNeeded(data: PublicOrder) {
+    async function reconcileStripeIfNeeded(data: PublicOrder, signal: AbortSignal) {
       const awaitingStripe =
         data.payment_method === "online" &&
         ["pending", "unpaid"].includes(data.payment_status);
@@ -208,6 +212,7 @@ export function OrderTracker({ token }: { token: string }) {
         const response = await fetch("/api/stripe/sync", {
           method: "POST",
           headers: { "content-type": "application/json" },
+          signal,
           body: JSON.stringify({
             publicToken: token,
             ...(paymentReturnSessionId
@@ -224,13 +229,19 @@ export function OrderTracker({ token }: { token: string }) {
     }
 
     async function load() {
+      // Interval ticks must never overlap a slower GET/Stripe reconciliation.
+      if (!active || inFlight) return;
+      const controller = new AbortController();
+      inFlight = controller;
+      const revision = orderSnapshotRevision.current;
+      const timeout = window.setTimeout(() => controller.abort(), 20_000);
       try {
-        let data = await loadPublicOrder();
-        if (await reconcileStripeIfNeeded(data)) {
-          data = await loadPublicOrder();
+        let data = await loadPublicOrder(controller.signal);
+        if (await reconcileStripeIfNeeded(data, controller.signal)) {
+          data = await loadPublicOrder(controller.signal);
         }
 
-        if (active) {
+        if (active && !controller.signal.aborted && revision === orderSnapshotRevision.current) {
           setOrder(data);
           const paymentStillAwaitingConfirmation =
             data.payment_method === "online" &&
@@ -250,10 +261,13 @@ export function OrderTracker({ token }: { token: string }) {
           setLoading(false);
         }
       } catch (err) {
-        if (active) {
+        if (active && revision === orderSnapshotRevision.current) {
           setError(err instanceof Error ? err.message : "Order not found");
           setLoading(false);
         }
+      } finally {
+        window.clearTimeout(timeout);
+        inFlight = null;
       }
     }
 
@@ -261,6 +275,7 @@ export function OrderTracker({ token }: { token: string }) {
     const timer = window.setInterval(load, orderRefreshIntervalMs);
     return () => {
       active = false;
+      inFlight?.abort();
       window.clearInterval(timer);
     };
   }, [
@@ -334,6 +349,7 @@ export function OrderTracker({ token }: { token: string }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Annulation impossible.");
 
+      orderSnapshotRevision.current += 1;
       setRetryPaymentSession(null);
       setOrder((current) =>
         current
