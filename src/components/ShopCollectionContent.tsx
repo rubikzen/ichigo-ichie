@@ -188,6 +188,7 @@ export function ShopCollectionContent({
           className="shop-collection-products-v473"
           aria-labelledby="shop-collection-products-title-v473"
         >
+          <div className="shop-collection-controls-v516">
           <div className="shop-collection-toolbar-v473">
             <div className="shop-collection-count-v478">
               <p className="eyebrow">
@@ -238,6 +239,8 @@ export function ShopCollectionContent({
               {fr ? "En stock uniquement" : "In stock only"}
             </label>
             {(search || availableOnly) && <button type="button" className="button ghost small" onClick={() => { setSearch(""); setAvailableOnly(false); }}>{fr ? "Réinitialiser" : "Reset filters"}</button>}
+          </div>
+
           </div>
 
           {sortedProducts.length ? (
