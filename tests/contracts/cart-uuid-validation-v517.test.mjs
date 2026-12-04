@@ -10,7 +10,7 @@ test("cart identifiers accept canonical PostgreSQL UUIDs without restricting ver
 });
 
 test("malformed cart identifiers are rejected", () => {
-  for (const value of [null, undefined, "", {}, 123, "not-a-uuid", "550e8400e29b41d4a716446655440000", "550e8400-e29b-41d4-a716-446655440000 ", "550e8400-e29b-41d4-a716-44665544000z"]) {
+  for (const value of [null, undefined, "", {}, 123, "not-a-uuid", "550e8400e29b41d4a716446655440000", "550e8400-e29b-41d4-a716-446655440000 ", "550e8400-e29b-41d4-a716-446655440000\n", "550e8400-e29b-41d4-a716-44665544000z"]) {
     assert.equal(isCanonicalCartUuid(value), false);
   }
 });
