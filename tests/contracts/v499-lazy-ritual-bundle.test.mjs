@@ -8,16 +8,9 @@ const src = (path) => readFileSync(resolve(root, path), "utf8");
 
 const unified = src("src/components/UnifiedCatalogSections.tsx");
 
-test("V499 moves the ritual bundle out of the initial homepage catalogue module graph", () => {
-  assert.match(unified, /import dynamic from "next\/dynamic"/);
-  assert.doesNotMatch(
-    unified,
-    /import\s+\{\s*RitualBundleBuilder\s*\}\s+from\s+"\.\/RitualBundleBuilder"/,
-  );
-  assert.match(
-    unified,
-    /dynamic\(\(\)\s*=>\s*import\("\.\/RitualBundleBuilder"\)\.then\(\(module\)\s*=>\s*module\.RitualBundleBuilder\)/,
-  );
+test("home bundle shares the parent hydration boundary on slow connections", () => {
+  assert.match(unified, /import\s+\{\s*RitualBundleBuilder\s*\}\s+from\s+"\.\/RitualBundleBuilder"/);
+  assert.doesNotMatch(unified, /dynamic\(\(\)\s*=>\s*import\("\.\/RitualBundleBuilder"\)/);
 });
 
 test("V499 preserves server rendering and the existing shop bundle placement", () => {

@@ -174,3 +174,6 @@ html[data-seasonal-theme="christmas"] body:has(.cart-page-v216) .seasonal-santa-
 html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-tree-v502,
 html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-santa-v502,
 html[data-seasonal-theme="christmas"] body:has(.tracking-page) .seasonal-snow-v502 { display: none; }
+
+/* The dark collection bridge needs a light eyebrow even in Christmas mode. */
+html[data-seasonal-theme="christmas"] .shop-collection-page-v473 .shop-collection-seo-bridge-v473 .eyebrow { color: #f3dbb4; }

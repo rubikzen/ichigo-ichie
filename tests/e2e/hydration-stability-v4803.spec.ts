@@ -79,12 +79,14 @@ test("V480.3 fresh FR storefront hydrates cleanly across home, shop and product"
   await page.goto("/boutique");
   await expect(page.locator("main.shop-collection-page-v473")).toBeVisible();
   await guard.settle();
+  await expect(page.locator("main")).toHaveCount(1);
   guard.expectClean("fresh FR shop");
 
   const href = await firstProductHref(page);
   await page.goto(href);
   await expect(page.locator("main[data-product-page-v431]")).toBeVisible();
   await guard.settle();
+  await expect(page.locator("main")).toHaveCount(1);
   guard.expectClean("fresh FR product page");
 });
 
