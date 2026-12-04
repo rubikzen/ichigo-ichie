@@ -81,7 +81,9 @@ test("V459 keeps origin cultivar and ideal-for facts after the purchase engine",
 test("V459 is responsive presentation only with no schema checkout or pricing mutation", () => {
   assert.match(v459, /@media \(max-width: 430px\)/);
   assert.match(v459, /env\(safe-area-inset-bottom\)/);
-  assert.doesNotMatch(page, /checkout/i);
+  // The only checkout-named import allowed here is the pure display helper.
+  assert.match(page, /import \{ storefrontFulfilmentLabel \} from "@\/lib\/checkout-fulfilment";/);
+  assert.doesNotMatch(page.replace('import { storefrontFulfilmentLabel } from "@/lib/checkout-fulfilment";', ""), /checkout/i);
   assert.doesNotMatch(page, /create table/i);
   assert.doesNotMatch(page, /alter table/i);
 });

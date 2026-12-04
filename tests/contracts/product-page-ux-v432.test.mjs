@@ -62,8 +62,11 @@ test("embedded ProductCard becomes a flat purchase console without changing stor
 test("product page keeps service reassurance and richer product facts around the purchase engine", () => {
   assert.match(content, /Paiement sécurisé/);
   assert.match(content, /Secure payment/);
-  assert.match(content, /Retrait à Nice/);
-  assert.match(content, /Delivery across metropolitan France/);
+  assert.match(content, /storefrontFulfilmentLabel\(settings, product.pickup_only, language\)/);
+  assert.match(content, /\{fulfilment.label\}/);
+  const fulfilment = readFileSync(resolve(root, "src/lib/checkout-fulfilment.ts"), "utf8");
+  assert.match(fulfilment, /Retrait à Nice/);
+  assert.match(fulfilment, /Delivery across metropolitan France/);
   assert.match(content, /product-page-facts-v432/);
   assert.match(content, /product-page-description-v432/);
 });

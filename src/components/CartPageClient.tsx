@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { useCart } from "@/components/CartProvider";
 import { useLanguage } from "@/components/LanguageProvider";
 import { useSiteSettings } from "@/components/SiteSettingsProvider";
-import { checkoutFulfilmentModes } from "@/lib/checkout-fulfilment";
+import { checkoutFulfilmentModes, storefrontFulfilmentLabel } from "@/lib/checkout-fulfilment";
 import { cartStockNotice } from "@/lib/cart-stock-notice";
 import { SafeImage } from "@/components/SafeImage";
 import type { CartChoice, CartItem, Product, Variant } from "@/lib/types";
@@ -188,6 +188,7 @@ export function CartPageClient({ products }: { products: Product[] }) {
         <div className="cart-items cart-items-v216">
           {items.map((item) => {
             const product = productMap.get(item.productId);
+            const fulfilment = storefrontFulfilmentLabel(settings, item.pickupOnly, language);
             const stock = getItemStock(item, product);
             const itemVariant = item.variantId ? product?.variants.find((row) => row.id === item.variantId) ?? null : null;
             const displayName = product
@@ -240,10 +241,8 @@ export function CartPageClient({ products }: { products: Product[] }) {
                 <div className="cart-item-title-v216">
                   <div>
                     <h3>{displayName}</h3>
-                    <span className={`cart-method-chip-v216 ${item.pickupOnly ? "pickup" : "shipping"}`}>
-                      {item.pickupOnly
-                        ? (language === "fr" ? "Retrait boutique" : "Boutique pickup")
-                        : (language === "fr" ? "Livraison possible" : "Shipping available")}
+                    <span className={`cart-method-chip-v216 ${fulfilment.available ? fulfilment.mode : "fulfilment-unavailable-copy-v516"}`}>
+                      {fulfilment.label}
                     </span>
                     {item.bundleId === RITUAL_BUNDLE_ID &&
                       item.bundleGroupId && (

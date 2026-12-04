@@ -46,3 +46,17 @@ test("checkout makes unquoted shipping explicit and shows the form before the su
     expect(y1).toBeLessThan(y2);
   }
 });
+
+test("320px homepage keeps primary shopping CTA clear of bottom dock", async ({page}, info) => {
+  test.skip(!info.project.name.includes("mobile"), "Mobile layout only");
+  await page.setViewportSize({width:320,height:640});
+  await page.goto("/");
+  const cta=page.locator(".hero-actions-v224 a.primary");
+  await expect(cta).toBeVisible();
+  await expect.poll(async()=>cta.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const x=r.left+r.width/2,y=r.top+r.height/2;
+    const hit=document.elementFromPoint(x,y);
+    return y>0 && y<innerHeight && Boolean(hit&&(el===hit||el.contains(hit)));
+  })).toBe(true);
+});
