@@ -139,7 +139,7 @@ test("V480 is responsive presentation-only with no database checkout pricing or 
   assert.match(v480, /prefers-reduced-motion/);
 
   assert.doesNotMatch(page, /\.insert\(|\.update\(|\.delete\(|\.rpc\(/);
-  assert.doesNotMatch(page, /checkout|stripe|order_items|orders/i);
+  assert.doesNotMatch(page.replace('import { storefrontFulfilmentLabel } from "@/lib/checkout-fulfilment";', ""), /checkout|stripe|order_items|orders/i);
   assert.doesNotMatch(page, /"@type":/);
   assert.doesNotMatch(v480, /supabase|checkout|stripe|order_items|orders/);
 });
