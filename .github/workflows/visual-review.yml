@@ -1,0 +1,28 @@
+name: Read-only storefront visual review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/visual-review.mjs'
+      - '.github/workflows/visual-review.yml'
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/visual-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storefront-visual-review
+          path: visual-review/
+          retention-days: 7
